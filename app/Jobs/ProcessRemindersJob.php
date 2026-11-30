@@ -448,7 +448,7 @@ class ProcessRemindersJob implements ShouldQueue
         if ($s->{"{$levelKey}_email"} && $parent->email
             && NotificationPreferences::allows($parent, NotificationCategory::HORT, 'mail')) {
             try {
-                Mail::to($parent->email)->send(new ReminderMail(
+                Mail::to($parent->email)->queue(new ReminderMail(
                     userName: $parent->name,
                     postTitle: "Anwesenheitsabfrage ({$childNames})",
                     postId: 0,
@@ -529,7 +529,7 @@ class ProcessRemindersJob implements ShouldQueue
         }
 
         try {
-            Mail::to($user->email)->send(new ReminderMail(
+            Mail::to($user->email)->queue(new ReminderMail(
                 userName: $user->name,
                 postTitle: $post->header,
                 postId: $post->id,
@@ -622,7 +622,7 @@ class ProcessRemindersJob implements ShouldQueue
 
         // Eine zusammengefasste E-Mail an den Autor
         try {
-            Mail::to($author->email)->send(new ReminderEscalationMail(
+            Mail::to($author->email)->queue(new ReminderEscalationMail(
                 authorName: $author->name,
                 postTitle: $post->header,
                 postId: $post->id,
