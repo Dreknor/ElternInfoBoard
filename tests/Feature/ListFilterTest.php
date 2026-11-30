@@ -23,6 +23,7 @@ class ListFilterTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->withoutVite();
         $this->useResolver(FamilyResolver::MODE_CHILD_CENTRIC);
     }
 
@@ -40,8 +41,8 @@ class ListFilterTest extends TestCase
         $paul->parents()->attach($parent->id);
         $lena->parents()->attach($parent->id);
 
-        $a = $this->post([$klasse1]);
-        $b = $this->post([$klasse3, $hort]);
+        $a = $this->makePost([$klasse1]);
+        $b = $this->makePost([$klasse3, $hort]);
 
         $options = ListFilter::options($parent, collect([$a, $b]));
 
@@ -71,7 +72,7 @@ class ListFilterTest extends TestCase
     public function post_attributes_describe_groups_kinds_and_searchable_text(): void
     {
         $group = Group::factory()->create(['protected' => false]);
-        $post = $this->post([$group], [
+        $post = $this->makePost([$group], [
             'header' => 'Wandertag',
             'news' => '<p>Bitte <b>feste Schuhe</b> mitbringen.</p>',
             'type' => 'pflicht',
@@ -114,7 +115,7 @@ class ListFilterTest extends TestCase
         $parent = $this->makeParent();
         $parent->groups()->attach($klasse->id);
         Child::create(['first_name' => 'Ida', 'last_name' => 'Muster', 'class_id' => $klasse->id])->parents()->attach($parent->id);
-        $this->post([$klasse], ['header' => 'Elternabend Klasse 2c']);
+        $this->makePost([$klasse], ['header' => 'Elternabend Klasse 2c']);
 
         $this->actingAs($parent)->get('/home')
             ->assertOk()
@@ -153,7 +154,7 @@ class ListFilterTest extends TestCase
     /**
      * @param  list<Group>  $groups
      */
-    private function post(array $groups, array $attributes = []): Post
+    private function makePost(array $groups, array $attributes = []): Post
     {
         $post = Post::factory()->create($attributes + [
             'released' => 1,
