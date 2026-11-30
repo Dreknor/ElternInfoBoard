@@ -1,3 +1,16 @@
+<div id="nachrichten-liste">
+    @if($nachrichten != null and count($nachrichten) > 0 and isset($filterOptions))
+        <x-list-filter scope="nachrichten"
+                       target="#nachrichten-liste"
+                       :options="$filterOptions"
+                       :kinds="['neu' => 'Neu (7 Tage)', 'rueckmeldung' => 'Rückmeldung', 'aufgabe' => 'Aufgabe', 'lesebestaetigung' => 'Lesebestätigung']"
+                       kinds-label="Art"
+                       personal-label="Persönlich (ohne Gruppe)"
+                       singular="Nachricht"
+                       plural="Nachrichten"
+                       search-placeholder="Nachrichten durchsuchen …" />
+    @endif
+
     <div class="rounded-xl shadow-lg overflow-hidden mb-3" id="table_of_contents"
          style="background-color: var(--color-card-bg); border: 1px solid var(--color-card-border);">
         <!-- Header mit Primärfarbe -->
@@ -12,9 +25,9 @@
 
         @if($nachrichten != null and count($nachrichten)>0)
             <div class="p-6">
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div>
                     <!-- Themen Bereich -->
-                    <div class="lg:col-span-9">
+                    <div>
                         <!-- Mobile Toggle Button -->
                         <button
                             class="w-full md:hidden mb-4 px-4 py-3 text-white font-semibold rounded-lg shadow-md transition-all duration-200 flex items-center justify-center gap-2"
@@ -36,9 +49,8 @@
                                 @foreach($nachrichten AS $nachricht)
                                     @if($nachricht->released == 1 or auth()->user()->can('edit posts'))
                                         <a href="#{{$nachricht->id}}"
-                                           class="anker_link group relative overflow-hidden rounded-lg shadow-md hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1 p-3
-                                                  @foreach($nachricht->groups as $group) {{\Illuminate\Support\Str::camel($group->name)}} @endforeach
-                                           "
+                                           {{ \App\Support\ListFilter::postAttributes($nachricht, false) }}
+                                           class="anker_link group relative overflow-hidden rounded-lg shadow-md hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1 p-3"
                                            style="@if($nachricht->released == 1) background-color: var(--color-body-bg); @else background-color: var(--color-card-bg); border: 2px solid #f59e0b; @endif">
                                             <div class="flex items-start gap-2">
                                                 <!-- Nachricht Text -->
@@ -96,37 +108,6 @@
                         </div>
                     </div>
 
-                    <!-- Filter Sidebar -->
-                    <div class="lg:col-span-3 lg:border-l lg:pl-4" style="border-color: var(--color-card-border);">
-                        <div class="rounded-lg p-3 sticky top-4" style="background-color: var(--color-body-bg);">
-                            <h6 class="text-sm font-bold mb-2 flex items-center gap-2" style="color: var(--color-text-primary);">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path>
-                                </svg>
-                                Filter
-                            </h6>
-                            <div class="space-y-2">
-                                @foreach(auth()->user()->groups->where('active', true) as $group)
-                                    <label class="flex items-center gap-2 p-1.5 rounded-lg transition-colors cursor-pointer group"
-                                           onmouseover="this.style.backgroundColor=getComputedStyle(document.documentElement).getPropertyValue('--color-card-bg')"
-                                           onmouseout="this.style.backgroundColor=''">
-                                        <div class="relative inline-flex items-center">
-                                            <input type="checkbox"
-                                                   class="filter_switch sr-only peer"
-                                                   id="{{\Illuminate\Support\Str::camel($group->name)}}">
-                                            <div class="w-9 h-5 rounded-full transition-all duration-200 filter_switch_track"
-                                                 style="background-color: var(--color-input-border);">
-                                                <div class="absolute top-0.5 left-0.5 bg-white w-4 h-4 rounded-full transition-transform duration-200 peer-checked:translate-x-4"></div>
-                                            </div>
-                                        </div>
-                                        <span class="text-xs font-medium" style="color: var(--color-text-secondary);">
-                                            {{$group->name}}
-                                        </span>
-                                    </label>
-                                @endforeach
-                            </div>
-                        </div>
-                    </div>
                 </div>
             </div>
 
@@ -149,9 +130,9 @@
 
     @foreach($nachrichten AS $nachricht)
         @if($nachricht->released == 1 or auth()->user()->can('edit posts') or $nachricht->author == auth()->id())
-            <div
-                class="nachricht @foreach($nachricht->groups as $group) {{\Illuminate\Support\Str::camel($group->name)}} @endforeach">
+            <div class="nachricht" {{ \App\Support\ListFilter::postAttributes($nachricht) }}>
                 @include('nachrichten.nachricht')
             </div>
         @endif
     @endforeach
+</div>

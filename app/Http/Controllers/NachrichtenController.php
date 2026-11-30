@@ -20,6 +20,7 @@ use App\Services\Notifications\NotificationPreferences;
 use App\Services\Notifications\NotificationCategory;
 use App\Services\Notifications\PushDispatcher;
 use App\Model\Post;
+use App\Support\ListFilter;
 use App\Model\Pflichtstunde;
 use App\Model\Rueckmeldungen;
 use App\Model\User;
@@ -149,6 +150,7 @@ class NachrichtenController extends Controller implements HasMiddleware
             'archiv' => $archiv,
             'nachrichten' => $nachrichten,
             'openReportsCount' => $openReportsCount,
+            'filterOptions' => ListFilter::options(auth()->user(), $nachrichten),
         ]);
     }
 

@@ -7,6 +7,7 @@ use App\Model\Group;
 use App\Model\Post;
 use App\Model\Reinigung;
 use App\Model\Termin;
+use App\Support\ListFilter;
 use App\Repositories\GroupsRepository;
 use App\Services\IndividualRecipients;
 use App\Settings\GeneralSetting;
@@ -85,6 +86,7 @@ class TerminController extends Controller implements HasMiddleware
             'hiddenIds' => $hiddenIds,
             'hiddenCount' => $hiddenCount,
             'showHidden' => $showHidden,
+            'filterOptions' => ListFilter::options($user, $termine),
         ]);
     }
 
