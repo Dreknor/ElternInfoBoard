@@ -81,13 +81,10 @@ class ListFilter
             $kinds[] = 'neu';
         }
 
-        $text = $post->header.' '.Str::limit(trim(preg_replace('/\s+/u', ' ', strip_tags((string) $post->news))), 1500, '');
-
         return self::attributes([
             'groups' => $post->groups->pluck('id')->all(),
             'personal' => $post->groups->isEmpty(),
             'kinds' => $kinds,
-            'text' => $text,
             'countable' => $countable,
         ]);
     }
@@ -113,7 +110,6 @@ class ListFilter
             'groups' => $groups,
             'personal' => $isCleaning || $groups === [],
             'kinds' => $kinds,
-            'text' => (string) $termin->terminname,
             'start' => $termin->start->format('Y-m-d'),
             'end' => $end->format('Y-m-d'),
             'countable' => true,
@@ -130,7 +126,6 @@ class ListFilter
             'data-filter-groups' => implode(' ', array_map('intval', $data['groups'])),
             'data-filter-personal' => $data['personal'] ? '1' : '0',
             'data-filter-kinds' => implode(' ', $data['kinds']),
-            'data-filter-text' => Str::lower($data['text']),
         ];
         if (isset($data['start'])) {
             $attributes['data-filter-start'] = $data['start'];

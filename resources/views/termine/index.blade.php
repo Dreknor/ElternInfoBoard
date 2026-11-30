@@ -50,8 +50,7 @@
                                :periods="true"
                                personal-label="Persönlich (ohne Gruppe)"
                                singular="Termin"
-                               plural="Termine"
-                               search-placeholder="Termine durchsuchen …" />
+                               plural="Termine" />
             </div>
         </div>
     @endif

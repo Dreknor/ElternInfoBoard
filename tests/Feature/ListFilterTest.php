@@ -69,7 +69,7 @@ class ListFilterTest extends TestCase
     }
 
     #[Test]
-    public function post_attributes_describe_groups_kinds_and_searchable_text(): void
+    public function post_attributes_describe_groups_and_kinds(): void
     {
         $group = Group::factory()->create(['protected' => false]);
         $post = $this->makePost([$group], [
@@ -84,7 +84,6 @@ class ListFilterTest extends TestCase
         $this->assertStringContainsString('data-filter-groups="'.$group->id.'"', $html);
         $this->assertStringContainsString('data-filter-personal="0"', $html);
         $this->assertStringContainsString('data-filter-kinds="aufgabe lesebestaetigung neu"', $html);
-        $this->assertStringContainsString('data-filter-text="wandertag bitte feste schuhe mitbringen."', $html);
         $this->assertStringContainsString('data-filter-countable', $html);
         $this->assertStringNotContainsString('data-filter-countable', (string) ListFilter::postAttributes($post, false));
     }
@@ -122,7 +121,8 @@ class ListFilterTest extends TestCase
             ->assertSee('data-list-filter', false)
             ->assertSee('data-value="c', false)
             ->assertSee('Ida')
-            ->assertSee('Nachrichten durchsuchen')
+            ->assertSee('data-filter-toggle', false)
+            ->assertDontSee('data-filter-search', false)
             ->assertSee('data-filter-groups="'.$klasse->id.'"', false)
             ->assertDontSee('filter_switch', false);
     }
@@ -158,6 +158,8 @@ class ListFilterTest extends TestCase
     {
         $post = Post::factory()->create($attributes + [
             'released' => 1,
+            'external' => false,
+            'read_receipt' => false,
             'author' => $this->makeParent()->id,
             'archiv_ab' => now()->addDays(10),
         ]);

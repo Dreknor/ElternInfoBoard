@@ -7,11 +7,10 @@
                        kinds-label="Art"
                        personal-label="Persönlich (ohne Gruppe)"
                        singular="Nachricht"
-                       plural="Nachrichten"
-                       search-placeholder="Nachrichten durchsuchen …" />
+                       plural="Nachrichten" />
     @endif
 
-    <div class="rounded-xl shadow-lg overflow-hidden mb-3" id="table_of_contents"
+    <div class="rounded-xl shadow-lg overflow-hidden mb-3" id="table_of_contents" data-filter-section
          style="background-color: var(--color-card-bg); border: 1px solid var(--color-card-border);">
         <!-- Header mit Primärfarbe -->
         <div class="px-6 py-4 border-b" style="background-color: var(--color-primary); border-color: var(--color-primary-dark);">

@@ -3,9 +3,10 @@
  *
  * Einträge tragen data-filter-* Attribute (App\Support\ListFilter). Kombination:
  *   - innerhalb einer Kategorie (Für wen / Art) gilt ODER,
- *   - zwischen Kategorien, Zeitraum und Suche gilt UND.
+ *   - zwischen Kategorien und Zeitraum gilt UND.
+ * Aktive Filter erscheinen als entfernbare Etiketten neben dem Knopf „Filter“.
  * Ein Kind steht für alle Gruppen, aus denen sich die Mitgliedschaft der Eltern ableitet.
- * Die Auswahl wird je Nutzer und Seite im Browser gemerkt (ohne Suchtext).
+ * Die Auswahl wird je Nutzer und Seite im Browser gemerkt.
  */
 (function () {
     'use strict';
@@ -71,11 +72,11 @@
         var singular = root.getAttribute('data-singular');
         var plural = root.getAttribute('data-plural');
 
-        var search = root.querySelector('[data-filter-search]');
         var chips = Array.prototype.slice.call(root.querySelectorAll('[data-filter-chip]'));
         var status = root.querySelector('[data-filter-status]');
         var resetButton = root.querySelector('[data-filter-reset]');
         var badge = root.querySelector('[data-filter-badge]');
+        var activeList = root.querySelector('[data-filter-active]');
         var toggle = root.querySelector('[data-filter-toggle]');
         var panel = root.querySelector('[data-filter-panel]');
         var empty = document.querySelector('[data-filter-empty="' + scope + '"]');
@@ -89,7 +90,6 @@
                 groups: splitIds(el.getAttribute('data-filter-groups')),
                 personal: el.getAttribute('data-filter-personal') === '1',
                 kinds: splitIds(el.getAttribute('data-filter-kinds')),
-                text: el.getAttribute('data-filter-text') || '',
                 start: el.getAttribute('data-filter-start'),
                 end: el.getAttribute('data-filter-end'),
                 countable: el.hasAttribute('data-filter-countable')
@@ -98,7 +98,7 @@
         var sections = Array.prototype.slice.call(target.querySelectorAll('[data-filter-section]'));
         var total = items.filter(function (i) { return i.countable; }).length;
 
-        var state = { who: [], kinds: [], period: '', q: '' };
+        var state = { who: [], kinds: [], period: '' };
 
         function chipFor(type, value) {
             for (var i = 0; i < chips.length; i++) {
@@ -114,15 +114,6 @@
         }
 
         function matches(item, s) {
-            if (s.q) {
-                var terms = s.q.split(/\s+/).filter(Boolean);
-                for (var t = 0; t < terms.length; t++) {
-                    if (item.text.indexOf(terms[t]) === -1) {
-                        return false;
-                    }
-                }
-            }
-
             if (s.who.length) {
                 var hit = false;
                 for (var w = 0; w < s.who.length && !hit; w++) {
@@ -165,8 +156,7 @@
             var s = {
                 who: overrides.who || state.who,
                 kinds: overrides.kinds || state.kinds,
-                period: overrides.hasOwnProperty('period') ? overrides.period : state.period,
-                q: state.q
+                period: overrides.hasOwnProperty('period') ? overrides.period : state.period
             };
             var n = 0;
             for (var i = 0; i < items.length; i++) {
@@ -178,7 +168,52 @@
         }
 
         function activeCount() {
-            return state.who.length + state.kinds.length + (state.period ? 1 : 0) + (state.q ? 1 : 0);
+            return state.who.length + state.kinds.length + (state.period ? 1 : 0);
+        }
+
+        function renderActive() {
+            if (!activeList) {
+                return;
+            }
+            activeList.textContent = '';
+            var entries = state.who.map(function (v) { return whoChip(v); })
+                .concat(state.kinds.map(function (v) { return chipFor('kind', v); }))
+                .concat(state.period ? [chipFor('period', state.period)] : []);
+
+            entries.forEach(function (chip) {
+                if (!chip) {
+                    return;
+                }
+                var label = chip.getAttribute('data-label') || '';
+                var pill = document.createElement('button');
+                pill.type = 'button';
+                pill.className = 'list-filter-pill';
+                pill.setAttribute('aria-label', 'Filter „' + label + '“ entfernen');
+                pill.appendChild(document.createTextNode(label));
+                var icon = document.createElement('i');
+                icon.className = 'fas fa-times';
+                icon.setAttribute('aria-hidden', 'true');
+                pill.appendChild(icon);
+                pill.addEventListener('click', function () {
+                    remove(chip);
+                });
+                activeList.appendChild(pill);
+            });
+        }
+
+        function remove(chip) {
+            var type = chip.getAttribute('data-filter-chip');
+            var value = chip.getAttribute('data-value');
+            if (type === 'period') {
+                state.period = '';
+            } else {
+                var list = type === 'kind' ? state.kinds : state.who;
+                var idx = list.indexOf(value);
+                if (idx !== -1) {
+                    list.splice(idx, 1);
+                }
+            }
+            apply();
         }
 
         function apply() {
@@ -215,6 +250,7 @@
             });
 
             var active = activeCount();
+            renderActive();
             if (status) {
                 status.textContent = active
                     ? visible + ' von ' + total + ' ' + (total === 1 ? singular : plural) + ' angezeigt'
@@ -244,10 +280,7 @@
         }
 
         function reset() {
-            state = { who: [], kinds: [], period: '', q: '' };
-            if (search) {
-                search.value = '';
-            }
+            state = { who: [], kinds: [], period: '' };
             apply();
         }
 
@@ -265,24 +298,6 @@
                 apply();
             });
         });
-
-        if (search) {
-            var timer = null;
-            search.addEventListener('input', function () {
-                window.clearTimeout(timer);
-                timer = window.setTimeout(function () {
-                    state.q = search.value.trim().toLowerCase();
-                    apply();
-                }, 120);
-            });
-            search.addEventListener('keydown', function (event) {
-                if (event.key === 'Escape') {
-                    search.value = '';
-                    state.q = '';
-                    apply();
-                }
-            });
-        }
 
         if (resetButton) {
             resetButton.addEventListener('click', reset);
