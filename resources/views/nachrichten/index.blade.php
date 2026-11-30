@@ -94,36 +94,6 @@
                     $('.pflicht').toggle('show');
                     $(this).toggleText('Pflichtaufgaben ausblenden', 'Pflichtaufgaben einblenden');
                 });
-
-                function updateFilterSwitchVisuals() {
-                    $('.filter_switch').each(function () {
-                        $(this).next('.filter_switch_track').css(
-                            'background-color',
-                            this.checked
-                                ? getComputedStyle(document.documentElement).getPropertyValue('--color-primary')
-                                : getComputedStyle(document.documentElement).getPropertyValue('--color-input-border')
-                        );
-                    });
-                }
-
-                @foreach(auth()->user()->groups as $group)
-                $('#{{\Illuminate\Support\Str::camel($group->name)}}').on('change', function (event) {
-                    let target = event.target
-
-                    if (target.checked) {
-                        $('.filter_switch').prop('checked', false)
-                        target.checked = true
-                        $('.nachricht').hide()
-                        $('.anker_link').hide()
-                        $('.{{\Illuminate\Support\Str::camel($group->name)}}').show()
-                    } else {
-                        $('.nachricht').show()
-                        $('.anker_link').show()
-                    }
-
-                    updateFilterSwitchVisuals();
-                });
-                @endforeach
             });
         </script>
         <script src="{{asset('js/plugins/tinymce/jquery.tinymce.min.js')}}"></script>

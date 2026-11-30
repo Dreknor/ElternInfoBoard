@@ -39,9 +39,25 @@
         </div>
     @endif
 
+    @if($termine && count($termine) > 0)
+        <div class="row">
+            <div class="col-12">
+                <x-list-filter scope="termine"
+                               target="#termine-liste"
+                               :options="$filterOptions"
+                               :kinds="['mehrtaegig' => 'Mehrtägig', 'reinigung' => 'Mein Reinigungsdienst']"
+                               kinds-label="Art"
+                               :periods="true"
+                               personal-label="Persönlich (ohne Gruppe)"
+                               singular="Termin"
+                               plural="Termine" />
+            </div>
+        </div>
+    @endif
+
     <div class="row">
         <div class="col-12">
-            <div class="rounded-lg shadow-lg overflow-hidden" style="background-color: var(--color-card-bg)">
+            <div class="rounded-lg shadow-lg overflow-hidden" id="termine-liste" style="background-color: var(--color-card-bg)">
                 <div class="p-4">
                     @if($termine && count($termine) > 0)
                         @php
@@ -51,7 +67,7 @@
                         @endphp
 
                         @foreach($terminsByMonth as $month => $monthTermine)
-                            <div class="mb-4">
+                            <div class="mb-4" data-filter-section>
                                 <h4 class="text-lg font-bold mb-3 pb-2" style="color: var(--color-text-primary); border-bottom: 1px solid var(--color-card-border);">
                                     <i class="far fa-calendar"></i>
                                     {{ \Carbon\Carbon::parse($month.'-01')->locale('de')->isoFormat('MMMM YYYY') }}
@@ -62,7 +78,8 @@
                                             $isMultiDay = $termin->ende && $termin->start->format('Y-m-d') != $termin->ende->format('Y-m-d');
                                             $isHidden = $termin->exists && in_array($termin->id, $hiddenIds ?? []);
                                         @endphp
-                                        <div class="p-4 rounded-lg hover:shadow-md transition-all duration-200 @if($isHidden) termin-hidden @endif"
+                                        <div {{ \App\Support\ListFilter::terminAttributes($termin) }}
+                                             class="p-4 rounded-lg hover:shadow-md transition-all duration-200 @if($isHidden) termin-hidden @endif"
                                              style="border: 1px solid {{ $isMultiDay ? 'var(--color-widget-warning-from)' : 'var(--color-card-border)' }};
                                                     background: {{ $isMultiDay ? 'var(--color-widget-body-bg)' : 'var(--color-card-bg)' }};">
                                             <div class="row">
