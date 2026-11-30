@@ -38,10 +38,9 @@ class TerminAbsageEltern extends Mailable
      */
     public function build()
     {
-        return $this->from(
-            $this->user->email,
-            $this->user->name
-        )
+        // Absender immer die Board-Adresse (SPF/DKIM/DMARC der Schuldomain); Antworten gehen an die Person
+        return $this->from(config('mail.from.address'), $this->user->name)
+            ->replyTo($this->user->email, $this->user->name)
             ->subject('Absage Termin: '.$this->termin->format('d.m.Y H:i'))
             ->view('emails.terminAbsageEltern')
             ->with([

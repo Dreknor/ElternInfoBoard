@@ -44,10 +44,8 @@ class dringendeNachrichtStatus extends Mailable
         ]);
 
         return $this
-            ->from(
-                $this->senderEmail,
-                $this->senderName
-            )
+            // Absender immer die Board-Adresse (SPF/DKIM/DMARC der Schuldomain), nicht die des Versenders
+            ->from(config('mail.from.address'), config('mail.from.name'))
             ->subject('Status dringender Nachricht')
             ->view('emails.statusDringend')->with([
                 'empfaenger' => $this->empfaenger,
