@@ -6,6 +6,8 @@ use App\Http\Requests\StorePollRequest;
 use App\Http\Requests\UpdatePollRequest;
 use App\Model\Poll;
 use App\Model\Post;
+use App\Services\UrgentPostMailer;
+use App\Support\PostDateDetector;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,7 +59,20 @@ class PollController extends Controller
         }
         $poll->options()->insert($options);
 
-        return redirect(url('/'));
+        $meldung = 'Umfrage erstellt.';
+        $mailer = app(UrgentPostMailer::class);
+        $sent = $mailer->sendIfDue($post);
+        if ($sent !== null) {
+            $meldung .= ' Die dringende E-Mail wurde an '.$sent.' Benutzer versendet.';
+        } elseif ($mailer->isPending($post)) {
+            $meldung .= ' '.$mailer->pendingMessage($post);
+        }
+
+        return PostDateDetector::suggestionRedirect($post, $meldung)
+            ?? redirect(url('/'))->with([
+                'type' => 'success',
+                'Meldung' => $meldung,
+            ]);
     }
 
     public function vote(Post $post, Request $request)

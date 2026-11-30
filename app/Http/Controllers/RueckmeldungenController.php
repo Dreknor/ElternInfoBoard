@@ -17,6 +17,8 @@ use App\Model\Rueckmeldungen;
 use App\Model\UserRueckmeldungen;
 use App\Services\Notifications\NotificationCategory;
 use App\Services\Notifications\NotificationPreferences;
+use App\Services\UrgentPostMailer;
+use App\Support\PostDateDetector;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -34,6 +36,32 @@ class RueckmeldungenController extends Controller
      * Rückmeldungen eines Beitrags anlegen, ändern oder löschen dürfen nur Autor, „edit posts“
      * und „manage rueckmeldungen“. Vorher waren mehrere dieser Routen für jedes Konto offen.
      */
+    /**
+     * Nach Schritt 2: vorgemerkte dringende E-Mail versenden und ggf. Termin vorschlagen.
+     */
+    private function afterStep2(?Post $post, string $target, string $meldung = 'Rückmeldung erstellt.'): RedirectResponse
+    {
+        if ($post !== null) {
+            $mailer = app(UrgentPostMailer::class);
+            $sent = $mailer->sendIfDue($post);
+
+            if ($sent !== null) {
+                $meldung .= ' Die dringende E-Mail wurde an '.$sent.' Benutzer versendet.';
+            } elseif ($mailer->isPending($post)) {
+                $meldung .= ' '.$mailer->pendingMessage($post);
+            }
+
+            if ($redirect = PostDateDetector::suggestionRedirect($post, $meldung)) {
+                return $redirect;
+            }
+        }
+
+        return redirect()->to($target)->with([
+            'type' => 'success',
+            'Meldung' => $meldung,
+        ]);
+    }
+
     private function authorizePost(?Post $post): void
     {
         $user = auth()->user();
@@ -362,10 +390,7 @@ class RueckmeldungenController extends Controller
         $rueckmeldung->post_id = $posts_id;
         $rueckmeldung->save();
 
-        return redirect()->to(url('/home'))->with([
-            'type' => 'success',
-            'Meldung' => 'Rückmeldung erstellt.',
-        ]);
+        return $this->afterStep2(Post::find($posts_id), url('/home'));
     }
 
     public function editUserAbfrage(Rueckmeldungen $rueckmeldung, UserRueckmeldungen $userrueckmeldung)
@@ -513,10 +538,7 @@ class RueckmeldungenController extends Controller
 
         AbfrageOptions::insert($options);
 
-        return redirect()->to(url('/home'))->with([
-            'type' => 'success',
-            'Meldung' => 'Rückmeldung erstellt.',
-        ]);
+        return $this->afterStep2(Post::find($posts_id), url('/home'));
     }
 
     /**
@@ -542,10 +564,7 @@ class RueckmeldungenController extends Controller
         $rueckmeldung->empfaenger = auth()->user()->email;
         $rueckmeldung->save();
 
-        return redirect()->to(url('post/'.$posts_id))->with([
-            'type' => 'success',
-            'Meldung' => 'Terminlisten-Rückmeldung erstellt.',
-        ]);
+        return $this->afterStep2(Post::find($posts_id), url('post/'.$posts_id), 'Terminlisten-Rückmeldung erstellt.');
     }
 
     /**

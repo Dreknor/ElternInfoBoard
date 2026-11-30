@@ -7,8 +7,6 @@ use App\Http\Requests\createNachrichtRequest;
 use App\Http\Requests\editPostRequest;
 use App\Jobs\PushPostToWordpress;
 use App\Mail\AktuelleInformationen;
-use App\Mail\DringendeInformationen;
-use App\Mail\dringendeNachrichtStatus;
 use App\Mail\newUnveroeffentlichterBeitrag;
 use App\Model\Arbeitsgemeinschaft;
 use App\Model\Discussion;
@@ -27,8 +25,11 @@ use App\Repositories\GroupsRepository;
 use App\Repositories\WordpressRepository;
 use App\Services\IndividualRecipients;
 use App\Services\PflichtstundenFamilyService;
+use App\Services\UrgentPostMailer;
+use App\Support\PostEditorPreference;
 use App\Settings\GeneralSetting;
 use App\Settings\PflichtstundenSetting;
+use App\Support\PostDateDetector;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Contracts\Foundation\Application;
@@ -63,9 +64,12 @@ class NachrichtenController extends Controller implements HasMiddleware
      *
      * @return void
      */
-    public function __construct(GroupsRepository $groupsRepository)
+    private UrgentPostMailer $urgentMailer;
+
+    public function __construct(GroupsRepository $groupsRepository, UrgentPostMailer $urgentMailer)
     {
         $this->groupsRepository = $groupsRepository;
+        $this->urgentMailer = $urgentMailer;
 
         $this->settings = new GeneralSetting;
     }
@@ -264,11 +268,24 @@ class NachrichtenController extends Controller implements HasMiddleware
             return false;
         });
 
-        return view('nachrichten.create', [
+        $data = [
             'gruppen' => $gruppen,
             'external' => $external,
             'wp_push' => $wp_push,
-        ]);
+        ];
+
+        // Nutzer können zur bisherigen Ansicht zurückkehren (Einstellung „post_editor“)
+        if (PostEditorPreference::current(auth()->user()) === PostEditorPreference::CLASSIC) {
+            return view('nachrichten.create_classic', $data);
+        }
+
+        // Für die Empfängerzahl bei dringenden Nachrichten: Mitglieder je Gruppe
+        $data['groupMembers'] = auth()->user()->can('send urgent message')
+            ? $gruppen->load('users:id')->mapWithKeys(fn ($group) => [(string) $group->id => $group->users->pluck('id')->all()])
+            : collect();
+        $data['remindReadReceipts'] = (bool) (app(\App\Settings\ReminderSetting::class)->include_read_receipts ?? false);
+
+        return view('nachrichten.create', $data);
     }
 
     public function edit(Post $posts): View|RedirectResponse
@@ -331,30 +348,13 @@ class NachrichtenController extends Controller implements HasMiddleware
             ]);
         }
 
-        // Dringende Nachricht vor dem Speichern prüfen, damit bei Fehlern nichts angelegt wird
-        if ($urgent) {
-            $urgentError = match (true) {
-                ! $user->can('send urgent message') => 'Berechtigung fehlt für dringende Nachrichten.',
-                ! Hash::check((string) $request->input('password'), $user->password) => 'Passwort falsch.',
-                default => null,
-            };
-
-            if ($urgentError !== null) {
-                Log::warning('Fehler beim Versenden dringender Nachricht', [
-                    'post' => $request->input('header'),
-                    'versender' => $user->name,
-                    'Fehler' => $urgentError,
-                ]);
-
-                return redirect()->back()->withInput($request->except('password'))->with([
-                    'type' => 'danger',
-                    'Meldung' => $urgentError,
-                ]);
-            }
-        }
-
         $post = new Post($request->safe()->except(['files']));
         \App\Support\AudienceField::apply($post, $request);
+
+        // Dringende Nachricht vor dem Speichern prüfen, damit bei Fehlern nichts angelegt wird
+        if ($urgent && ($response = $this->rejectUrgent($request, $post, $request->input('header')))) {
+            return $response;
+        }
 
         $post->author = $user->id;
         ($post->news == '') ? $post->news = $post->header : null;
@@ -403,27 +403,19 @@ class NachrichtenController extends Controller implements HasMiddleware
 
         $Meldung = 'Nachricht wurde erstellt.';
 
-        // Versenden dringender Nachrichten (Berechtigung und Passwort wurden oben geprüft)
+        // Dringende Nachricht (Berechtigung und Passwort wurden oben geprüft): Versand erst,
+        // wenn der Beitrag freigegeben und eine Rückmeldung aus Schritt 2 eingerichtet ist
         if ($urgent) {
-            $sendTo = $this->sendMailToRecipients($post);
-
-            Log::info('Dringende Nachricht versandt', [
-                'post' => $post->header,
-                'Empfänger' => count($sendTo),
-                'versender' => $user->name,
-            ]);
-
-            @Mail::to($user->email)->queue(new dringendeNachrichtStatus($sendTo, $user->email, $user->name));
-            $Meldung = 'Es wurden '.count($sendTo).' Benutzer per Mail benachrichtigt.';
-            $post->update([
-                'send_at' => Carbon::now(),
-            ]);
+            $Meldung = $this->urgentMailer->schedule($post, $user, $request->input('rueckmeldung'));
         }
 
         // Umleitung bei Rückmeldungsbedarf (nicht bei „nur für Schüler“: Rückmeldungen kämen von Eltern)
         switch ($post->isStudentOnly() ? null : $request->input('rueckmeldung')) {
             case 'abfrage':
-                return redirect(url('rueckmeldung/create/'.$post->id.'/abfrage'));
+                return redirect(url('rueckmeldung/create/'.$post->id.'/abfrage'))->with([
+                    'type' => 'success',
+                    'Meldung' => $Meldung,
+                ]);
                 break;
             case 'email':
                 return view('nachrichten.createRueckmeldung', [
@@ -435,7 +427,10 @@ class NachrichtenController extends Controller implements HasMiddleware
                 ]);
                 break;
             case 'terminliste':
-                return redirect(url('rueckmeldung/create/'.$post->id.'/terminliste'));
+                return redirect(url('rueckmeldung/create/'.$post->id.'/terminliste'))->with([
+                    'type' => 'success',
+                    'Meldung' => $Meldung,
+                ]);
                 break;
             case 'poll':
                 return view('nachrichten.createPoll', [
@@ -455,10 +450,11 @@ class NachrichtenController extends Controller implements HasMiddleware
                 ]);
                 $rueckmeldung->save();
 
-                return redirect(url('post/'.$post->id))->with([
-                    'type' => 'success',
-                    'Meldung' => 'Nachricht und Rückmeldung angelegt.',
-                ]);
+                return PostDateDetector::suggestionRedirect($post, $urgent ? 'Nachricht und Rückmeldung angelegt. '.$Meldung : 'Nachricht und Rückmeldung angelegt.')
+                    ?? redirect(url('post/'.$post->id))->with([
+                        'type' => 'success',
+                        'Meldung' => $urgent ? 'Nachricht und Rückmeldung angelegt. '.$Meldung : 'Nachricht und Rückmeldung angelegt.',
+                    ]);
                 break;
             case 'bild_commentable':
                 $rueckmeldung = new Rueckmeldungen([
@@ -471,10 +467,11 @@ class NachrichtenController extends Controller implements HasMiddleware
                 ]);
                 $rueckmeldung->save();
 
-                return redirect(url('post/'.$post->id))->with([
-                    'type' => 'success',
-                    'Meldung' => 'Nachricht und Rückmeldung angelegt.',
-                ]);
+                return PostDateDetector::suggestionRedirect($post, $urgent ? 'Nachricht und Rückmeldung angelegt. '.$Meldung : 'Nachricht und Rückmeldung angelegt.')
+                    ?? redirect(url('post/'.$post->id))->with([
+                        'type' => 'success',
+                        'Meldung' => $urgent ? 'Nachricht und Rückmeldung angelegt. '.$Meldung : 'Nachricht und Rückmeldung angelegt.',
+                    ]);
                 break;
             case 'commentable':
                 $rueckmeldung = new Rueckmeldungen([
@@ -487,26 +484,21 @@ class NachrichtenController extends Controller implements HasMiddleware
                 ]);
                 $rueckmeldung->save();
 
-                return redirect(url('post/'.$post->id))->with([
-                    'type' => 'success',
-                    'Meldung' => 'Nachricht und Rückmeldung angelegt.',
-                ]);
+                return PostDateDetector::suggestionRedirect($post, $urgent ? 'Nachricht und Rückmeldung angelegt. '.$Meldung : 'Nachricht und Rückmeldung angelegt.')
+                    ?? redirect(url('post/'.$post->id))->with([
+                        'type' => 'success',
+                        'Meldung' => $urgent ? 'Nachricht und Rückmeldung angelegt. '.$Meldung : 'Nachricht und Rückmeldung angelegt.',
+                    ]);
                 break;
             default:
 
-                $pattern = '/^(0?[1-9]|[12]\d|3[01]).(0?[1-9]|1[0-2]).([12]\d{3})$/';
+                $meldung = $urgent ? 'Nachricht angelegt. '.$Meldung : 'Nachricht angelegt.';
 
-                if (preg_match($pattern, $post->header) or preg_match($pattern, $post->news)) {
-                    return redirect(url('termine/create/'.$post->id))->with([
+                return PostDateDetector::suggestionRedirect($post, $meldung)
+                    ?? redirect(url('post/'.$post->id))->with([
                         'type' => 'success',
-                        'Meldung' => 'Die Nachricht wurde erstellt. Es wurde im Text ein Datum gefunden. Soll dieses als Termin angelegt werden?',
+                        'Meldung' => $meldung,
                     ]);
-                }
-
-                return redirect(url('post/'.$post->id))->with([
-                    'type' => 'success',
-                    'Meldung' => 'Nachricht angelegt.',
-                ]);
                 break;
 
         }
@@ -542,6 +534,12 @@ class NachrichtenController extends Controller implements HasMiddleware
 
         $posts->fill($request->safe()->except(['files']));
         \App\Support\AudienceField::apply($posts, $request);
+
+        // Dringende Nachricht vor dem Speichern prüfen, damit bei Fehlern nichts verloren geht
+        $urgent = $request->input('urgent') == 1;
+        if ($urgent && ($response = $this->rejectUrgent($request, $posts, $posts->header))) {
+            return $response;
+        }
 
         $posts->updated_at = $request->input('updated_at');
 
@@ -598,27 +596,12 @@ class NachrichtenController extends Controller implements HasMiddleware
 
         $Meldung = 'Nachricht bearbeitet';
 
-        if ($request->has('urgent') and $request->input('urgent') == 1 and $user->can('send urgent message')) {
-            if (! Hash::check((string) $request->input('password'), $user->password)) {
-                Log::warning('Fehler beim Versenden dringender Nachricht', [
-                    'post' => $posts->header,
-                    'versender' => $user->name,
-                    'Fehler' => 'Passwort falsch.',
-                ]);
-
-                return redirect()->back()->with([
-                    'type' => 'danger',
-                    'Meldung' => 'Passwort falsch',
-                ]);
-            }
-
-            $sendTo = $this->sendMailToRecipients($posts);
-
-            @Mail::to(auth()->user()->email)->send(new dringendeNachrichtStatus($sendTo, auth()->user()->email, auth()->user()->name));
-            $Meldung = 'Es wurden '.count($sendTo).' Benutzer per Mail benachrichtigt.';
-            $posts->update([
-                'send_at' => Carbon::now(),
-            ]);
+        // Dringender Versand beim Bearbeiten: Berechtigung und Passwort wurden vor dem Speichern
+        // geprüft; versendet wird erst, wenn der Beitrag freigegeben ist
+        if ($urgent) {
+            $Meldung = 'Nachricht bearbeitet. '.$this->urgentMailer->schedule($posts, $user);
+        } elseif ($this->urgentMailer->sendIfDue($posts) !== null) {
+            $Meldung = 'Nachricht bearbeitet. Die vorgemerkte dringende E-Mail wurde versendet.';
         }
 
         if ($kiosk == 'true') {
@@ -825,6 +808,8 @@ class NachrichtenController extends Controller implements HasMiddleware
                 'released',
                 'send_at',
                 'published_wp_id',
+                'urgent_pending',
+                'urgent_sender_id',
             ]);
             $newPost->archiv_ab = Carbon::now()->addWeeks(2);
             $newPost->updated_at = Carbon::now();
@@ -887,9 +872,17 @@ class NachrichtenController extends Controller implements HasMiddleware
             $this->push($posts);
         }
 
+        $Meldung = 'Nachricht veröffentlicht';
+        $sent = $this->urgentMailer->sendIfDue($posts);
+        if ($sent !== null) {
+            $Meldung .= '. Die dringende E-Mail wurde an '.$sent.' Benutzer versendet.';
+        } elseif ($this->urgentMailer->isPending($posts)) {
+            $Meldung .= '. '.$this->urgentMailer->pendingMessage($posts);
+        }
+
         return redirect(url('post/'.$posts->id))->with([
             'type' => 'success',
-            'Meldung' => 'Nachricht veröffentlicht',
+            'Meldung' => $Meldung,
         ]);
     }
 
@@ -1142,25 +1135,43 @@ class NachrichtenController extends Controller implements HasMiddleware
      * Versendet eine dringende Nachricht per Mail an alle Empfänger des Beitrags
      * (Gruppenmitglieder und direkt freigegebene Personen).
      */
+    /**
+     * Versendet eine dringende Nachricht sofort (ohne Prüfung von Freigabe und Schritt 2).
+     */
     public function sendMailToRecipients(Post $post): array
     {
-        // „nur für Schüler“: keine Mail an Eltern (Schülerkonten haben keine E-Mail)
-        if ($post->isStudentOnly()) {
-            return [];
+        return $this->urgentMailer->send($post, auth()->user());
+    }
+
+    /**
+     * Prüft vor dem Speichern, ob eine dringende Nachricht versendet werden darf.
+     * Gibt bei Fehler die Weiterleitung zurück (Eingaben bleiben erhalten), sonst null.
+     */
+    private function rejectUrgent(\Illuminate\Http\Request $request, Post $post, ?string $header): ?RedirectResponse
+    {
+        $user = $request->user();
+
+        $urgentError = match (true) {
+            ! $user->can('send urgent message') => 'Berechtigung fehlt für dringende Nachrichten.',
+            $post->isStudentOnly() => 'Dringende Nachrichten gehen per E-Mail an Eltern und sind bei „nur Schüler“ nicht möglich.',
+            ! Hash::check((string) $request->input('password'), $user->password) => 'Passwort falsch.',
+            default => null,
+        };
+
+        if ($urgentError === null) {
+            return null;
         }
 
-        $users = $post->load(['users', 'recipientUsers'])->recipients();
+        Log::warning('Fehler beim Versenden dringender Nachricht', [
+            'post' => $header,
+            'versender' => $user->name,
+            'Fehler' => $urgentError,
+        ]);
 
-        $sendTo = [];
-        foreach ($users as $mailUser) {
-            @Mail::to($mailUser->email)->queue(new DringendeInformationen($post));
-            $sendTo[] = [
-                'name' => $mailUser->name,
-                'email' => $mailUser->email,
-            ];
-        }
-
-        return $sendTo;
+        return redirect()->back()->withInput($request->except('password'))->with([
+            'type' => 'danger',
+            'Meldung' => $urgentError,
+        ]);
     }
 
     /**

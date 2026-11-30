@@ -10,6 +10,7 @@ use App\Model\Termin;
 use App\Repositories\GroupsRepository;
 use App\Services\IndividualRecipients;
 use App\Settings\GeneralSetting;
+use App\Support\PostDateDetector;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
@@ -237,33 +238,30 @@ class TerminController extends Controller implements HasMiddleware
             ]);
         }
 
-        $pattern = '/^(0?[1-9]|[12]\d|3[01]).(0?[1-9]|1[0-2]).([12]\d{3})$/';
+        $found = PostDateDetector::find($post);
 
-        $matches = [];
-        $termin = preg_match($pattern, $post->header, $matches);
-
-        if (! $termin) {
-            $termin = preg_match($pattern, $post->news, $matches);
-        }
-
-        if (! $termin) {
+        if ($found === null) {
             return redirect()->back()->with([
                 'type' => 'danger',
                 'Meldung' => 'Kein Datum im Beitrag gefunden.',
             ]);
         }
 
+        // Datum aus der Überschrift entfernen („Theaterbesuch am 18.12.2026“ → „Theaterbesuch“)
         $terminname = $post->header;
-        $terminname = str_replace($matches[0], '', $terminname);
-
-        $start = Carbon::parse($matches[0]);
-        $ende = Carbon::parse($matches[0]);
+        if ($found['in_header']) {
+            $terminname = trim(preg_replace('/\s*(am|vom|ab|bis)?\s*'.preg_quote($found['match'], '/').'\s*/iu', ' ', $terminname) ?? $terminname);
+        }
+        $terminname = trim($terminname, " \t\n\r\0\x0B-–:,");
+        if ($terminname === '') {
+            $terminname = $post->header;
+        }
 
         $termin = new Termin([
             'terminname' => $terminname,
-            'start' => $start,
-            'ende' => $ende,
-            'fullDay' => false,
+            'start' => $found['date']->copy()->startOfDay(),
+            'ende' => $found['date']->copy()->setTime(23, 59),
+            'fullDay' => true,
             'public' => false,
         ]);
 
