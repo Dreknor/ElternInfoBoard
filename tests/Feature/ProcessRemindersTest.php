@@ -214,7 +214,7 @@ class ProcessRemindersTest extends TestCase
         $job->handle(new ReminderSetting);
 
         // E-Mail sollte gesendet worden sein
-        Mail::assertSent(ReminderMail::class, function ($mail) {
+        Mail::assertQueued(ReminderMail::class, function ($mail) {
             return $mail->level === 2 && $mail->type === 'rueckmeldung';
         });
 
@@ -241,7 +241,7 @@ class ProcessRemindersTest extends TestCase
         $job->handle(new ReminderSetting);
 
         // Eskalations-E-Mail an Autor
-        Mail::assertSent(ReminderEscalationMail::class, function ($mail) {
+        Mail::assertQueued(ReminderEscalationMail::class, function ($mail) {
             return $mail->authorName === $this->author->name;
         });
 
@@ -630,7 +630,7 @@ class ProcessRemindersTest extends TestCase
         $job->handle(new ReminderSetting);
 
         // E-Mail für Anwesenheitsabfrage
-        Mail::assertSent(ReminderMail::class, function ($mail) {
+        Mail::assertQueued(ReminderMail::class, function ($mail) {
             return $mail->type === 'anwesenheit' && $mail->level === 2;
         });
 
