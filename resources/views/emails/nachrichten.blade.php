@@ -202,6 +202,17 @@
                                 Diese E-Mail wurde automatisch versendet von<br>
                                 <a href="{{config('app.url')}}" style="color: #667eea; text-decoration: none;">{{config('app.name')}}</a>
                             </p>
+                            @if(!empty($abbestellenUrl))
+                            <p style="margin: 15px 0 0 0; font-size: 12px; color: #718096;">
+                                Sie erhalten diese Zusammenfassung {{ ($rhythmus ?? null) === 'daily' ? 'täglich' : 'wöchentlich' }}.
+                                <a href="{{ url('/einstellungen') }}" style="color: #667eea;">Rhythmus ändern</a>
+                                @if(($rhythmus ?? null) === 'daily')
+                                    · <a href="{{ $abbestellenUrl }}" style="color: #667eea;">Nur noch wöchentlich erhalten</a>
+                                @elseif(!empty($kannGanzAbbestellen))
+                                    · <a href="{{ $abbestellenUrl }}" style="color: #667eea;">Zusammenfassung abbestellen</a>
+                                @endif
+                            </p>
+                            @endif
                             <p style="margin: 15px 0 0 0; font-size: 12px; color: #718096;">
                                 &copy; {{ date('Y') }} {{config('app.name')}}. Alle Rechte vorbehalten.
                             </p>

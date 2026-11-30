@@ -104,6 +104,12 @@ Route::get('app/datenschutz', fn () => view('app.datenschutz', [
     'publisher' => str_replace('\n', "\n", (string) config('services.app.privacy_publisher')),
     'contact' => str_replace('\n', "\n", (string) config('services.app.privacy_contact')),
 ]))->name('app.privacy');
+// E-Mail-Zusammenfassung abbestellen (Link/List-Unsubscribe in der Mail, ohne Anmeldung, signierte URL).
+// POST ist von der CSRF-Prüfung ausgenommen (bootstrap/app.php), damit One-Click der Mailprogramme funktioniert.
+Route::middleware(['signed', 'throttle:30,1'])->group(function () {
+    Route::get('mail/abbestellen/{user}', [\App\Http\Controllers\MailUnsubscribeController::class, 'show'])->name('mail.unsubscribe');
+    Route::post('mail/abbestellen/{user}', [\App\Http\Controllers\MailUnsubscribeController::class, 'unsubscribe']);
+});
 Route::get('image/{media_id}', [ImageController::class, 'getImage']);
 Route::get('{uuid}/ical', [ICalController::class, 'createICal'])->middleware('throttle:30,1');
 Route::get('ical/publicEvents', [ICalController::class, 'publicICal']);
