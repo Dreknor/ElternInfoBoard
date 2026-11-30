@@ -64,6 +64,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Entschlüsseln der Cookies geprüft – daher unverschlüsselt lassen.
         $middleware->encryptCookies(except: ['laravel_maintenance']);
 
+        // One-Click-Abbestellen (RFC 8058): Mailprogramme senden POST ohne CSRF-Token; abgesichert über die Signatur.
+        $middleware->validateCsrfTokens(except: ['mail/abbestellen/*']);
+
         $middleware->alias([
             'mark_passwordless_login' => \App\Http\Middleware\MarkPasswordlessLogin::class,
             'password_expired' => \App\Http\Middleware\PasswordExpired::class,

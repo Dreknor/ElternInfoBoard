@@ -719,7 +719,7 @@ class NachrichtenController extends Controller implements HasMiddleware
             if (count($Nachrichten) > 0 or count($termine) > 0 or count($listen) > 0 or count($diskussionen) > 0 or count($gta) > 0 or ($pflichtstunden['has_changes'] ?? false)) {
                 try {
 
-                    Mail::to($user->email)->queue(new AktuelleInformationen($Nachrichten, $user->name, $diskussionen, $listen, $termine, $gta, $pflichtstunden));
+                    Mail::to($user->email)->queue(new AktuelleInformationen($Nachrichten, $user->name, $diskussionen, $listen, $termine, $gta, $pflichtstunden, $user->id));
                     $user->lastEmail = Carbon::now();
                     $user->save();
 
