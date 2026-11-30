@@ -39,17 +39,29 @@ class RueckmeldungenController extends Controller
     /**
      * Nach Schritt 2: vorgemerkte dringende E-Mail versenden und ggf. Termin vorschlagen.
      */
+    /**
+     * Versendet eine vorgemerkte dringende E-Mail, sobald die Rückmeldung angelegt ist, und ergänzt die Meldung.
+     */
+    private function withUrgentStatus(?Post $post, string $meldung): string
+    {
+        if ($post === null) {
+            return $meldung;
+        }
+
+        $mailer = app(UrgentPostMailer::class);
+        $sent = $mailer->sendIfDue($post);
+
+        if ($sent !== null) {
+            return $meldung.' Die dringende E-Mail wurde an '.$sent.' Benutzer versendet.';
+        }
+
+        return $mailer->isPending($post) ? $meldung.' '.$mailer->pendingMessage($post) : $meldung;
+    }
+
     private function afterStep2(?Post $post, string $target, string $meldung = 'Rückmeldung erstellt.'): RedirectResponse
     {
         if ($post !== null) {
-            $mailer = app(UrgentPostMailer::class);
-            $sent = $mailer->sendIfDue($post);
-
-            if ($sent !== null) {
-                $meldung .= ' Die dringende E-Mail wurde an '.$sent.' Benutzer versendet.';
-            } elseif ($mailer->isPending($post)) {
-                $meldung .= ' '.$mailer->pendingMessage($post);
-            }
+            $meldung = $this->withUrgentStatus($post, $meldung);
 
             if ($redirect = PostDateDetector::suggestionRedirect($post, $meldung)) {
                 return $redirect;
@@ -802,7 +814,7 @@ class RueckmeldungenController extends Controller
 
         return redirect()->back()->with([
             'type' => 'success',
-            'Meldung' => 'Bild-Upload mit Kommentaren erstellt.',
+            'Meldung' => $this->withUrgentStatus($posts, 'Bild-Upload mit Kommentaren erstellt.'),
         ]);
     }
 
@@ -826,7 +838,7 @@ class RueckmeldungenController extends Controller
 
         return redirect()->back()->with([
             'type' => 'success',
-            'Meldung' => 'Diskussion erstellt.',
+            'Meldung' => $this->withUrgentStatus($posts, 'Diskussion erstellt.'),
         ]);
     }
 }

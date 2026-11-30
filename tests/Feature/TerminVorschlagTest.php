@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Model\Group;
 use App\Model\Post;
+use App\Model\Termin;
 use App\Model\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -90,5 +91,37 @@ class TerminVorschlagTest extends TestCase
         $response = $this->actingAs($this->author)->post('/posts', $this->payload(['header' => 'Ohne Datum', 'news' => 'Nichts']));
         $post = Post::firstWhere('header', 'Ohne Datum');
         $response->assertRedirect(url('post/'.$post->id));
+    }
+
+    #[Test]
+    public function no_suggestion_when_termin_already_exists(): void
+    {
+        Termin::create(['terminname' => 'theaterbesuch', 'start' => '2026-12-18 09:00:00', 'ende' => '2026-12-18 12:00:00', 'fullDay' => false, 'public' => false]);
+
+        $response = $this->actingAs($this->author)->post('/posts', $this->payload());
+        $post = Post::firstWhere('header', 'Theaterbesuch am 18.12.2026');
+        $response->assertRedirect(url('post/'.$post->id));
+
+        // Auch der direkte Aufruf bietet ihn nicht noch einmal an
+        $this->actingAs($this->author)->get('termine/create/'.$post->id)
+            ->assertRedirect(url('post/'.$post->id))
+            ->assertSessionHas('Meldung', fn ($m) => str_contains($m, 'bereits'));
+    }
+
+    #[Test]
+    public function submitting_the_same_termin_twice_creates_it_once(): void
+    {
+        $data = [
+            'terminname' => 'Theaterbesuch',
+            'start' => '2026-12-18T00:00',
+            'ende' => '2026-12-18T23:59',
+            'fullDay' => 1,
+            'gruppen' => [$this->group->id],
+        ];
+
+        $this->actingAs($this->author)->post('/termine', $data)->assertSessionHas('Meldung', 'Termin erstellt.');
+        $this->actingAs($this->author)->post('/termine', $data)->assertSessionHas('Meldung', fn ($m) => str_contains($m, 'gibt es bereits'));
+
+        $this->assertSame(1, Termin::withoutGlobalScope('date')->where('terminname', 'Theaterbesuch')->count());
     }
 }

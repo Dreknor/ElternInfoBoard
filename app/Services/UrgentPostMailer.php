@@ -150,12 +150,16 @@ class UrgentPostMailer
         return $sendTo;
     }
 
+    /**
+     * Schritt 2 gilt als erledigt, sobald irgendeine Rückmeldung oder Umfrage am Beitrag hängt –
+     * auch wenn später über „Bearbeiten“ eine andere Art angelegt wurde als vorgemerkt.
+     */
     private function step2Done(Post $post): bool
     {
-        return match ($post->urgent_pending) {
-            'poll' => $post->poll()->exists(),
-            'abfrage', 'email', 'terminliste' => $post->rueckmeldung()->exists(),
-            default => true,
-        };
+        if (! in_array($post->urgent_pending, self::STEP2_TYPES, true)) {
+            return true;
+        }
+
+        return $post->rueckmeldung()->exists() || $post->poll()->exists();
     }
 }

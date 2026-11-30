@@ -50,7 +50,14 @@ class PostDateDetector
      */
     public static function suggestionRedirect(Post $post, string $meldung): ?RedirectResponse
     {
-        if (! Gate::allows('create', Termin::class) || self::find($post) === null) {
+        if (! Gate::allows('create', Termin::class)) {
+            return null;
+        }
+
+        $found = self::find($post);
+
+        // Keinen Termin vorschlagen, den es schon gibt
+        if ($found === null || self::existingTermin(self::suggestedName($post, $found), $found['date']) !== null) {
             return null;
         }
 
@@ -58,6 +65,43 @@ class PostDateDetector
             'type' => 'success',
             'Meldung' => trim($meldung.' Im Beitrag wurde ein Datum gefunden. Soll dafür ein Termin angelegt werden?'),
         ]);
+    }
+
+    /**
+     * Terminname aus der Überschrift ohne das gefundene Datum („Theaterbesuch am 18.12.2026“ → „Theaterbesuch“).
+     *
+     * @param  array{date: Carbon, match: string, in_header: bool}  $found
+     */
+    public static function suggestedName(Post $post, array $found): string
+    {
+        $name = (string) $post->header;
+
+        if ($found['in_header']) {
+            $name = trim(preg_replace('/\s*(am|vom|ab|bis)?\s*'.preg_quote($found['match'], '/').'\s*/iu', ' ', $name) ?? $name);
+        }
+
+        $name = trim($name, " \t\n\r\0\x0B-–:,");
+
+        return $name === '' ? (string) $post->header : $name;
+    }
+
+    /**
+     * Gibt es am selben Tag schon einen Termin mit diesem Namen (Groß-/Kleinschreibung egal)?
+     */
+    public static function existingTermin(string $name, Carbon $date): ?Termin
+    {
+        $normalized = self::normalizeName($name);
+
+        return Termin::withoutGlobalScope('date')
+            ->whereDate('start', '<=', $date->toDateString())
+            ->whereDate('ende', '>=', $date->toDateString())
+            ->get()
+            ->first(fn (Termin $termin) => self::normalizeName((string) $termin->terminname) === $normalized);
+    }
+
+    public static function normalizeName(string $name): string
+    {
+        return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $name) ?? $name));
     }
 
     private static function plainText(string $value): string

@@ -8,9 +8,10 @@
   (Migration `2026_11_30_000001_add_urgent_pending_to_posts`) und versendet erst, wenn
   - der Beitrag freigegeben ist und
   - eine in Schritt 2 einzurichtende Rückmeldung (Abfrage, Text, Terminliste, Umfrage) gespeichert ist.
+- Schritt 2 gilt als erledigt, sobald irgendeine Rückmeldung oder Umfrage am Beitrag hängt.
 - Auslöser für den Nachversand: `NachrichtenController::release()`, `update()`,
   `RueckmeldungenController::store()/storeAbfrage()/storeTerminliste()` (über `afterStep2()`),
-  `PollController::store()`.
+  `createDiskussionRueckmeldung()`, `createImageRueckmeldung()`, `PollController::store()`.
 - `store()` und `update()` prüfen gemeinsam über `rejectUrgent()`: Recht, „nur Schüler“
   (wird abgelehnt) und Passwort. Bei Fehlern bleiben die Eingaben erhalten (`withInput`).
 - Versand und Statusmail laufen über die Warteschlange (`queue()`), auch beim Bearbeiten.
@@ -24,6 +25,10 @@
 - Der Termin ist mit Name (Überschrift ohne Datum), Datum und „ganztägig“ vorbelegt.
 - Der Vorschlag kommt nach dem Speichern ohne Rückmeldung, bei sofort fertigen Rückmeldungen
   und nach Abschluss von Schritt 2 – jeweils nur mit dem Recht, Termine anzulegen.
+- Keine Dubletten: Gibt es am Tag schon einen Termin mit demselben Namen (Groß-/Kleinschreibung
+  egal), wird nichts vorgeschlagen; auch der direkte Aufruf von `termine/create/{post}` verweist
+  dann auf den vorhandenen Termin. `TerminController::store()` legt einen Termin mit gleichem Namen,
+  Beginn, Ende und gemeinsamer Gruppe nicht ein zweites Mal an (z. B. bei doppeltem Absenden).
 - Tests: `tests/Unit/PostDateDetectorTest.php`, `tests/Feature/TerminVorschlagTest.php`.
 
 ### 3. Neue Standardansicht „Neue Mitteilung“

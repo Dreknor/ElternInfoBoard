@@ -229,6 +229,30 @@ class TerminController extends Controller implements HasMiddleware
         ]);
     }
 
+    /**
+     * Gleicher Name, gleicher Beginn und gleiches Ende – und mindestens eine gemeinsame Gruppe
+     * (bzw. beide ohne Gruppen).
+     */
+    private function isDuplicate(string $name, Carbon $start, Carbon $ende, array $groupInput): bool
+    {
+        $normalized = PostDateDetector::normalizeName($name);
+        $groupIds = $this->grousRepository->getGroups($groupInput)->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        return Termin::withoutGlobalScope('date')
+            ->where('start', $start)
+            ->where('ende', $ende)
+            ->with('groups:id')
+            ->get()
+            ->contains(function (Termin $termin) use ($normalized, $groupIds) {
+                if (PostDateDetector::normalizeName((string) $termin->terminname) !== $normalized) {
+                    return false;
+                }
+                $existing = $termin->groups->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+                return ($existing === [] && $groupIds === []) || array_intersect($existing, $groupIds) !== [];
+            });
+    }
+
     public function createFromPost(Post $post)
     {
         if (! Gate::authorize('create', Termin::class)) {
@@ -247,14 +271,14 @@ class TerminController extends Controller implements HasMiddleware
             ]);
         }
 
-        // Datum aus der Überschrift entfernen („Theaterbesuch am 18.12.2026“ → „Theaterbesuch“)
-        $terminname = $post->header;
-        if ($found['in_header']) {
-            $terminname = trim(preg_replace('/\s*(am|vom|ab|bis)?\s*'.preg_quote($found['match'], '/').'\s*/iu', ' ', $terminname) ?? $terminname);
-        }
-        $terminname = trim($terminname, " \t\n\r\0\x0B-–:,");
-        if ($terminname === '') {
-            $terminname = $post->header;
+        $terminname = PostDateDetector::suggestedName($post, $found);
+
+        // Gibt es den Termin schon, nicht noch einmal anbieten
+        if (PostDateDetector::existingTermin($terminname, $found['date']) !== null) {
+            return redirect(url('post/'.$post->id))->with([
+                'type' => 'info',
+                'Meldung' => 'Für '.$found['date']->format('d.m.Y').' gibt es den Termin „'.$terminname.'“ bereits.',
+            ]);
         }
 
         $termin = new Termin([
@@ -296,6 +320,14 @@ class TerminController extends Controller implements HasMiddleware
         if ($start->day != $ende->day) {
             $start = $start->startOfDay();
             $ende = $ende->endOfDay();
+        }
+
+        // Doppelt abgeschickte Formulare und bereits vorhandene Termine nicht noch einmal anlegen
+        if ($this->isDuplicate((string) $request->terminname, $start, $ende, (array) $request->input('gruppen', []))) {
+            return redirect()->back()->with([
+                'type' => 'info',
+                'Meldung' => 'Diesen Termin gibt es bereits – er wurde nicht noch einmal angelegt.',
+            ]);
         }
 
         try {

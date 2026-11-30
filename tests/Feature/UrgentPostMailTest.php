@@ -159,4 +159,21 @@ class UrgentPostMailTest extends TestCase
         Mail::assertNotQueued(DringendeInformationen::class);
         $this->assertSame('release', $post->fresh()->urgent_pending);
     }
+
+    #[Test]
+    public function pending_mail_is_sent_when_another_rueckmeldung_type_is_added_later(): void
+    {
+        $author = $this->author(['create posts', 'release posts', 'send urgent message', 'manage rueckmeldungen']);
+
+        $this->actingAs($author)->post('/posts', $this->payload(['rueckmeldung' => 'poll']));
+        $post = Post::firstWhere('header', 'Schulschließung');
+        $this->assertSame('poll', $post->urgent_pending);
+        Mail::assertNotQueued(DringendeInformationen::class);
+
+        // Statt der Umfrage später eine Diskussion über „Bearbeiten“
+        $this->actingAs($author)->get('rueckmeldungen/'.$post->id.'/createDiskussion')
+            ->assertSessionHas('Meldung', fn ($m) => str_contains($m, 'dringende E-Mail wurde an 1'));
+
+        Mail::assertQueued(DringendeInformationen::class, 1);
+    }
 }
