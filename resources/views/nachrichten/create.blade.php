@@ -65,6 +65,7 @@
                 },
                 get audienceLabel() { return config.audienceLabels[this.zielgruppe] || 'Eltern'; },
                 get visibleFrom() {
+                    if (this.urgentActive) return 'sofort (dringend, ohne Freigabe)';
                     if (!config.canRelease) return 'nach Freigabe (Personen mit Freigaberecht)';
                     return this.released === '1' ? 'sofort' : 'wenn Sie ihn freigeben';
                 },
@@ -74,17 +75,13 @@
                     return m ? m[3] + '.' + m[2] + '. ' + m[4] + ' Uhr' : this.deadline;
                 },
                 get urgentActive() { return config.canUrgent && this.urgent && !this.studentOnly; },
-                get urgentWaitsForRelease() { return !(config.canRelease && this.released === '1'); },
                 get mailSummary() {
                     if (this.studentOnly) return 'keine (nur Schüler)';
                     if (!this.urgentActive) return 'keine Sofort-Mail, nur die üblichen Benachrichtigungen';
-                    const when = [];
-                    if (this.step2) when.push('nach Schritt 2');
-                    if (this.urgentWaitsForRelease) when.push('nach Freigabe');
-                    return 'dringend an ' + this.persons + ' Personen' + (when.length ? ', ' + when.join(' und ') : ', sofort beim Speichern');
+                    return 'dringend, sofort beim Speichern an ' + this.persons + ' Personen';
                 },
                 get submitLabel() {
-                    if (this.urgentActive) return this.step2 ? 'Dringend vormerken und weiter' : (this.urgentWaitsForRelease ? 'Dringend vormerken' : 'Dringend versenden');
+                    if (this.urgentActive) return this.step2 ? 'Dringend senden und weiter' : 'Dringend senden';
                     return this.step2 ? 'Speichern und weiter' : 'Speichern';
                 },
                 sync() {
@@ -298,8 +295,9 @@
             {{-- Veröffentlichung --}}
             <section class="pe-card" aria-labelledby="pe-ver">
                 <h2 id="pe-ver" class="pe-h2">Veröffentlichung</h2>
+                <p class="pe-note pe-urgent-text" x-show="urgentActive" x-cloak>Dringende Mitteilung: wird beim Speichern sofort veröffentlicht.</p>
                 <div class="pe-row">
-                    <div class="pe-field pe-grow">
+                    <div class="pe-field pe-grow" x-show="!urgentActive">
                         <span class="pe-label" id="pe-pub">Mitteilung veröffentlichen?</span>
                         @if($canRelease)
                             <div class="pe-row" role="radiogroup" aria-labelledby="pe-pub">
@@ -362,7 +360,7 @@
                             <div>
                                 <h2 id="pe-urg" class="pe-h2 pe-urgent-text">Dringende Nachricht</h2>
                                 <p class="pe-urgent-sub" x-show="studentOnly" x-cloak>Bei „nur Schüler“ nicht verfügbar – Schülerkonten erhalten keine E-Mail.</p>
-                                <p class="pe-urgent-sub" x-show="!studentOnly">Verschickt eine E-Mail an alle Empfänger. Nur für echte Notfälle.</p>
+                                <p class="pe-urgent-sub" x-show="!studentOnly">Veröffentlicht sofort und verschickt eine E-Mail an alle Empfänger. Nur für echte Notfälle.</p>
                             </div>
                         </div>
                         <label class="pe-switch-toggle pe-switch-danger" x-show="!studentOnly">
@@ -374,9 +372,8 @@
                         <p class="pe-urgent-count">E-Mail an <span x-text="persons"></span> Personen.</p>
                         <ul class="pe-urgent-list">
                             <li>Empfänger: <span x-text="recipientNames.length ? recipientNames.join(', ') : 'noch niemand ausgewählt'"></span>.</li>
-                            <li x-show="!urgentWaitsForRelease && !step2">Die E-Mail geht beim Speichern sofort raus.</li>
-                            <li x-show="urgentWaitsForRelease"><strong>Die E-Mail geht erst raus, wenn der Beitrag freigegeben ist.</strong> So finden Eltern ihn sofort im Board.</li>
-                            <li x-show="step2"><strong>Die E-Mail geht erst raus, wenn Sie Schritt 2 abgeschlossen haben.</strong> So ist die Rückmeldung schon da, wenn Eltern klicken.</li>
+                            <li><strong>Die Mitteilung wird beim Speichern sofort veröffentlicht</strong> – ohne Freigabe durch die Leitung – und die E-Mail geht sofort raus.</li>
+                            <li x-show="step2">Die Rückmeldung richten Sie direkt danach in Schritt 2 ein. Eltern sehen sie, sobald Sie sie gespeichert haben.</li>
                             <li>Sie erhalten eine Versandliste per E-Mail.</li>
                         </ul>
                         <label class="pe-field pe-narrow">

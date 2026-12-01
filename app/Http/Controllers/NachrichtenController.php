@@ -356,6 +356,11 @@ class NachrichtenController extends Controller implements HasMiddleware
             return $response;
         }
 
+        // Dringend heißt: sofort veröffentlichen und senden – ohne Freigabe durch die Leitung
+        if ($urgent) {
+            $post->released = 1;
+        }
+
         $post->author = $user->id;
         ($post->news == '') ? $post->news = $post->header : null;
 
@@ -367,7 +372,9 @@ class NachrichtenController extends Controller implements HasMiddleware
         $post->groups()->attach($gruppen);
         IndividualRecipients::sync($post, $request);
 
-        if (! auth()->user()->can('release posts')) {
+        if ($urgent) {
+            $this->push($post);
+        } elseif (! auth()->user()->can('release posts')) {
             $permission = Permission::query()->where('name', 'release posts')->first();
 
             foreach ($permission?->users ?? [] as $releaseUser) {
@@ -403,10 +410,11 @@ class NachrichtenController extends Controller implements HasMiddleware
 
         $Meldung = 'Nachricht wurde erstellt.';
 
-        // Dringende Nachricht (Berechtigung und Passwort wurden oben geprüft): Versand erst,
-        // wenn der Beitrag freigegeben und eine Rückmeldung aus Schritt 2 eingerichtet ist
+        // Dringende Nachricht (Berechtigung und Passwort wurden oben geprüft): sofort per E-Mail;
+        // eine Rückmeldung wird danach in Schritt 2 eingerichtet
         if ($urgent) {
-            $Meldung = $this->urgentMailer->schedule($post, $user, $request->input('rueckmeldung'));
+            $sendTo = $this->urgentMailer->send($post, $user);
+            $Meldung = 'Dringende Mitteilung veröffentlicht und an '.count($sendTo).' Benutzer per E-Mail gesendet.';
         }
 
         // Umleitung bei Rückmeldungsbedarf (nicht bei „nur für Schüler“: Rückmeldungen kämen von Eltern)
@@ -541,6 +549,11 @@ class NachrichtenController extends Controller implements HasMiddleware
             return $response;
         }
 
+        // Dringend heißt: sofort veröffentlichen und senden
+        if ($urgent) {
+            $posts->released = 1;
+        }
+
         $posts->updated_at = $request->input('updated_at');
 
         if (! is_null($posts->rueckmeldung) and $posts->rueckmeldung->ende->gt($posts->archiv_ab)) {
@@ -597,11 +610,10 @@ class NachrichtenController extends Controller implements HasMiddleware
         $Meldung = 'Nachricht bearbeitet';
 
         // Dringender Versand beim Bearbeiten: Berechtigung und Passwort wurden vor dem Speichern
-        // geprüft; versendet wird erst, wenn der Beitrag freigegeben ist
+        // geprüft; der Beitrag ist damit veröffentlicht, die E-Mail geht sofort raus
         if ($urgent) {
-            $Meldung = 'Nachricht bearbeitet. '.$this->urgentMailer->schedule($posts, $user);
-        } elseif ($this->urgentMailer->sendIfDue($posts) !== null) {
-            $Meldung = 'Nachricht bearbeitet. Die vorgemerkte dringende E-Mail wurde versendet.';
+            $sendTo = $this->urgentMailer->send($posts, $user);
+            $Meldung = 'Nachricht bearbeitet, veröffentlicht und an '.count($sendTo).' Benutzer per E-Mail gesendet.';
         }
 
         if ($kiosk == 'true') {
@@ -808,8 +820,6 @@ class NachrichtenController extends Controller implements HasMiddleware
                 'released',
                 'send_at',
                 'published_wp_id',
-                'urgent_pending',
-                'urgent_sender_id',
             ]);
             $newPost->archiv_ab = Carbon::now()->addWeeks(2);
             $newPost->updated_at = Carbon::now();
@@ -872,17 +882,9 @@ class NachrichtenController extends Controller implements HasMiddleware
             $this->push($posts);
         }
 
-        $Meldung = 'Nachricht veröffentlicht';
-        $sent = $this->urgentMailer->sendIfDue($posts);
-        if ($sent !== null) {
-            $Meldung .= '. Die dringende E-Mail wurde an '.$sent.' Benutzer versendet.';
-        } elseif ($this->urgentMailer->isPending($posts)) {
-            $Meldung .= '. '.$this->urgentMailer->pendingMessage($posts);
-        }
-
         return redirect(url('post/'.$posts->id))->with([
             'type' => 'success',
-            'Meldung' => $Meldung,
+            'Meldung' => 'Nachricht veröffentlicht',
         ]);
     }
 
@@ -1136,7 +1138,7 @@ class NachrichtenController extends Controller implements HasMiddleware
      * (Gruppenmitglieder und direkt freigegebene Personen).
      */
     /**
-     * Versendet eine dringende Nachricht sofort (ohne Prüfung von Freigabe und Schritt 2).
+     * Versendet eine dringende Nachricht sofort an alle Empfänger.
      */
     public function sendMailToRecipients(Post $post): array
     {

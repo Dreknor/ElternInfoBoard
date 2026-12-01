@@ -17,7 +17,6 @@ use App\Model\Rueckmeldungen;
 use App\Model\UserRueckmeldungen;
 use App\Services\Notifications\NotificationCategory;
 use App\Services\Notifications\NotificationPreferences;
-use App\Services\UrgentPostMailer;
 use App\Support\PostDateDetector;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
@@ -33,36 +32,11 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class RueckmeldungenController extends Controller
 {
     /**
-     * Rückmeldungen eines Beitrags anlegen, ändern oder löschen dürfen nur Autor, „edit posts“
-     * und „manage rueckmeldungen“. Vorher waren mehrere dieser Routen für jedes Konto offen.
+     * Nach Schritt 2: ggf. einen Termin vorschlagen, sonst zum Ziel weiterleiten.
      */
-    /**
-     * Nach Schritt 2: vorgemerkte dringende E-Mail versenden und ggf. Termin vorschlagen.
-     */
-    /**
-     * Versendet eine vorgemerkte dringende E-Mail, sobald die Rückmeldung angelegt ist, und ergänzt die Meldung.
-     */
-    private function withUrgentStatus(?Post $post, string $meldung): string
-    {
-        if ($post === null) {
-            return $meldung;
-        }
-
-        $mailer = app(UrgentPostMailer::class);
-        $sent = $mailer->sendIfDue($post);
-
-        if ($sent !== null) {
-            return $meldung.' Die dringende E-Mail wurde an '.$sent.' Benutzer versendet.';
-        }
-
-        return $mailer->isPending($post) ? $meldung.' '.$mailer->pendingMessage($post) : $meldung;
-    }
-
     private function afterStep2(?Post $post, string $target, string $meldung = 'Rückmeldung erstellt.'): RedirectResponse
     {
         if ($post !== null) {
-            $meldung = $this->withUrgentStatus($post, $meldung);
-
             if ($redirect = PostDateDetector::suggestionRedirect($post, $meldung)) {
                 return $redirect;
             }
@@ -74,6 +48,10 @@ class RueckmeldungenController extends Controller
         ]);
     }
 
+    /**
+     * Rückmeldungen eines Beitrags anlegen, ändern oder löschen dürfen nur Autor, „edit posts“
+     * und „manage rueckmeldungen“. Vorher waren mehrere dieser Routen für jedes Konto offen.
+     */
     private function authorizePost(?Post $post): void
     {
         $user = auth()->user();
@@ -814,7 +792,7 @@ class RueckmeldungenController extends Controller
 
         return redirect()->back()->with([
             'type' => 'success',
-            'Meldung' => $this->withUrgentStatus($posts, 'Bild-Upload mit Kommentaren erstellt.'),
+            'Meldung' => 'Bild-Upload mit Kommentaren erstellt.',
         ]);
     }
 
@@ -838,7 +816,7 @@ class RueckmeldungenController extends Controller
 
         return redirect()->back()->with([
             'type' => 'success',
-            'Meldung' => $this->withUrgentStatus($posts, 'Diskussion erstellt.'),
+            'Meldung' => 'Diskussion erstellt.',
         ]);
     }
 }

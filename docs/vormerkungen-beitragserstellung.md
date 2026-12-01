@@ -2,20 +2,16 @@
 
 ## Umgesetzt
 
-### 1. Dringende Nachricht: Versand erst nach Freigabe und Schritt 2
+### 1. Dringende Nachricht: sofort veröffentlichen und senden
 
-- `App\Services\UrgentPostMailer` merkt den Versand in `posts.urgent_pending` vor
-  (Migration `2026_11_30_000001_add_urgent_pending_to_posts`) und versendet erst, wenn
-  - der Beitrag freigegeben ist und
-  - eine in Schritt 2 einzurichtende Rückmeldung (Abfrage, Text, Terminliste, Umfrage) gespeichert ist.
-- Schritt 2 gilt als erledigt, sobald irgendeine Rückmeldung oder Umfrage am Beitrag hängt.
-- Auslöser für den Nachversand: `NachrichtenController::release()`, `update()`,
-  `RueckmeldungenController::store()/storeAbfrage()/storeTerminliste()` (über `afterStep2()`),
-  `createDiskussionRueckmeldung()`, `createImageRueckmeldung()`, `PollController::store()`.
+- Dringend heißt: Der Beitrag wird beim Speichern sofort veröffentlicht (auch ohne Recht
+  „release posts“, das Recht „send urgent message“ und das Passwort genügen) und die E-Mail
+  geht sofort an alle Empfänger. Eine Rückmeldung wird danach in Schritt 2 eingerichtet.
+- Eine frühere Variante mit Vormerkung bis Freigabe/Schritt 2 wurde verworfen (zu komplex).
 - `store()` und `update()` prüfen gemeinsam über `rejectUrgent()`: Recht, „nur Schüler“
   (wird abgelehnt) und Passwort. Bei Fehlern bleiben die Eingaben erhalten (`withInput`).
-- Versand und Statusmail laufen über die Warteschlange (`queue()`), auch beim Bearbeiten.
-- Weiterhin nur E-Mail, kein Push.
+- Versand und Statusmail über `App\Services\UrgentPostMailer::send()` und die Warteschlange.
+- Weiterhin nur E-Mail; die Veröffentlichung löst wie sonst auch Push aus.
 - Tests: `tests/Feature/UrgentPostMailTest.php`.
 
 ### 2. Terminvorschlag aus einem Datum im Beitrag
@@ -48,6 +44,6 @@
 - Text (E-Mail): Standard-Empfänger ist eine fest eingetragene Schuladresse.
 - Text (E-Mail): `pflicht` und `multiple` fehlen in `createRueckmeldungRequest::rules()`
   und werden von `validated()` verworfen.
-- Weg „Ohne Rückmeldung zur Mitteilung“ mit Entscheidung über eine vorgemerkte dringende E-Mail.
+- Weg „Ohne Rückmeldung zur Mitteilung“.
 - Einheitliches Ziel nach Schritt 2 (heute `/home`, `/` bzw. der Beitrag).
 - Ohne Freigabe kann ein Nutzer `released=1` senden (`createNachrichtRequest` prüft das Recht nicht).

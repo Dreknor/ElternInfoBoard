@@ -192,7 +192,7 @@
                                             <div class="row">
                                                 <div class="col-12">
                                                     <div class="form-group">
-                                                        <label>Dringende Nachricht (E-Mail geht raus, sobald der Beitrag freigegeben und eine Rückmeldung eingerichtet ist)</label>
+                                                        <label>Dringende Nachricht (wird sofort veröffentlicht und per E-Mail versendet)</label>
                                                         <select class="custom-select" name="urgent">
                                                             <option value="1">Ja</option>
                                                             <option value="" selected>nein</option>

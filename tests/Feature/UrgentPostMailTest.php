@@ -66,64 +66,43 @@ class UrgentPostMailTest extends TestCase
     }
 
     #[Test]
-    public function released_urgent_post_without_step_two_is_mailed_immediately(): void
+    public function urgent_post_is_released_and_mailed_immediately(): void
     {
         $author = $this->author(['create posts', 'release posts', 'send urgent message']);
 
-        $this->actingAs($author)->post('/posts', $this->payload())->assertRedirect();
+        $this->actingAs($author)->post('/posts', $this->payload(['released' => 0]))
+            ->assertSessionHas('Meldung', fn ($m) => str_contains($m, 'an 1 Benutzer'));
 
         Mail::assertQueued(DringendeInformationen::class, fn ($mail) => $mail->hasTo($this->parent->email));
         Mail::assertQueued(dringendeNachrichtStatus::class, fn ($mail) => $mail->hasTo($author->email));
 
         $post = Post::firstWhere('header', 'Schulschließung');
+        $this->assertTrue((bool) $post->released);
         $this->assertNotNull($post->send_at);
-        $this->assertNull($post->urgent_pending);
     }
 
     #[Test]
-    public function unreleased_urgent_post_is_mailed_after_release(): void
+    public function urgent_post_without_release_permission_is_still_released(): void
     {
-        $author = $this->author(['create posts', 'release posts', 'send urgent message']);
+        $author = $this->author(['create posts', 'send urgent message']);
 
-        $this->actingAs($author)->post('/posts', $this->payload(['released' => 0]))
-            ->assertSessionHas('Meldung', fn ($m) => str_contains($m, 'sobald der Beitrag freigegeben ist'));
+        $this->actingAs($author)->post('/posts', $this->payload(['released' => 0]));
 
-        Mail::assertNotQueued(DringendeInformationen::class);
-        $post = Post::firstWhere('header', 'Schulschließung');
-        $this->assertSame('release', $post->urgent_pending);
-
-        $this->actingAs($author)->get('/posts/release/'.$post->id)
-            ->assertSessionHas('Meldung', fn ($m) => str_contains($m, 'dringende E-Mail wurde an 1'));
-
+        $this->assertTrue((bool) Post::firstWhere('header', 'Schulschließung')->released);
         Mail::assertQueued(DringendeInformationen::class, 1);
-        $this->assertNull($post->fresh()->urgent_pending);
-        $this->assertNotNull($post->fresh()->send_at);
     }
 
     #[Test]
-    public function urgent_post_with_abfrage_is_mailed_after_step_two(): void
+    public function urgent_post_with_abfrage_is_mailed_first_then_goes_to_step_two(): void
     {
         $author = $this->author(['create posts', 'release posts', 'send urgent message', 'manage rueckmeldungen']);
 
-        $this->actingAs($author)->post('/posts', $this->payload(['rueckmeldung' => 'abfrage']))
-            ->assertRedirect();
-
-        Mail::assertNotQueued(DringendeInformationen::class);
+        $response = $this->actingAs($author)->post('/posts', $this->payload(['rueckmeldung' => 'abfrage']));
         $post = Post::firstWhere('header', 'Schulschließung');
-        $this->assertSame('abfrage', $post->urgent_pending);
 
-        $this->actingAs($author)->post('/rueckmeldung/'.$post->id.'/create/abfrage', [
-            'description' => 'Wer holt ab?',
-            'ende' => Carbon::now()->addDays(3)->format('Y-m-d'),
-            'max_number' => 1,
-            'options' => ['Mutter', 'Vater'],
-            'types' => ['check', 'check'],
-            'required' => [0, 0],
-            'empfaenger' => $author->email,
-        ])->assertSessionHas('Meldung', fn ($m) => str_contains($m, 'dringende E-Mail wurde an 1'));
-
+        $response->assertRedirect(url('rueckmeldung/create/'.$post->id.'/abfrage'));
         Mail::assertQueued(DringendeInformationen::class, 1);
-        $this->assertNull($post->fresh()->urgent_pending);
+        $this->assertTrue((bool) $post->released);
     }
 
     #[Test]
@@ -141,7 +120,7 @@ class UrgentPostMailTest extends TestCase
     }
 
     #[Test]
-    public function editing_unreleased_post_as_urgent_waits_for_release_and_keeps_input_on_error(): void
+    public function editing_as_urgent_releases_and_mails_immediately_and_keeps_input_on_error(): void
     {
         $author = $this->author(['create posts', 'release posts', 'edit posts', 'send urgent message']);
         $post = Post::factory()->create(['author' => $author->id, 'released' => 0, 'header' => 'Alt']);
@@ -153,27 +132,11 @@ class UrgentPostMailTest extends TestCase
             ->assertSessionHas('Meldung', 'Passwort falsch.')
             ->assertSessionHasInput('header', 'Neu');
         $this->assertSame('Alt', $post->fresh()->header);
+        Mail::assertNothingQueued();
 
         $this->actingAs($author)->put('/posts/'.$post->id, $data);
 
-        Mail::assertNotQueued(DringendeInformationen::class);
-        $this->assertSame('release', $post->fresh()->urgent_pending);
-    }
-
-    #[Test]
-    public function pending_mail_is_sent_when_another_rueckmeldung_type_is_added_later(): void
-    {
-        $author = $this->author(['create posts', 'release posts', 'send urgent message', 'manage rueckmeldungen']);
-
-        $this->actingAs($author)->post('/posts', $this->payload(['rueckmeldung' => 'poll']));
-        $post = Post::firstWhere('header', 'Schulschließung');
-        $this->assertSame('poll', $post->urgent_pending);
-        Mail::assertNotQueued(DringendeInformationen::class);
-
-        // Statt der Umfrage später eine Diskussion über „Bearbeiten“
-        $this->actingAs($author)->get('rueckmeldungen/'.$post->id.'/createDiskussion')
-            ->assertSessionHas('Meldung', fn ($m) => str_contains($m, 'dringende E-Mail wurde an 1'));
-
+        $this->assertTrue((bool) $post->fresh()->released);
         Mail::assertQueued(DringendeInformationen::class, 1);
     }
 }
