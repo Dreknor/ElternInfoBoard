@@ -6,11 +6,13 @@ use App\Http\Requests\StorePollRequest;
 use App\Http\Requests\UpdatePollRequest;
 use App\Model\Poll;
 use App\Model\Post;
+use App\Services\PollService;
 use App\Support\PostDateDetector;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Redirector;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class PollController extends Controller
 {
@@ -39,24 +41,20 @@ class PollController extends Controller
      *
      * @return Application|RedirectResponse|Redirector
      */
-    public function store(Post $post, StorePollRequest $request)
+    public function store(Post $post, StorePollRequest $request, PollService $polls)
     {
-        $poll = new Poll($request->validated());
+        $poll = new Poll([
+            'poll_name' => $request->input('poll_name'),
+            'description' => $request->input('description'),
+            'ends' => $request->input('ends'),
+            'anonymous' => $request->boolean('anonymous', true),
+            'max_number' => 1,
+        ]);
         $poll->author_id = auth()->id();
         $poll->post_id = $post->id;
         $poll->save();
 
-        $options = [];
-        foreach ($request->options as $option) {
-            if ($option != '') {
-                $options[] = [
-                    'option' => $option,
-                    'poll_id' => $poll->id,
-                ];
-            }
-
-        }
-        $poll->options()->insert($options);
+        $polls->saveQuestions($poll, PollService::questionsFromInput($request->all()));
 
         $meldung = 'Umfrage erstellt.';
 
@@ -67,7 +65,7 @@ class PollController extends Controller
             ]);
     }
 
-    public function vote(Post $post, Request $request)
+    public function vote(Post $post, Request $request, PollService $polls)
     {
         // Abstimmen nur für sichtbare Beiträge (vorher: jeder Beitrag per ID)
         abort_unless($request->user()->can('view', $post), 403);
@@ -75,46 +73,17 @@ class PollController extends Controller
         $poll = $post->poll;
         abort_if($poll === null, 404);
 
-        $string = $poll->id.'_answers';
-        $answers = array_values(array_unique(array_map('intval', (array) $request->input($string, []))));
+        // Neu: answers[question_id][]; alt: {poll_id}_answers[] (eine Frage)
+        $answers = PollService::normalizeAnswers($poll, $request->input('answers'), $request->input($poll->id.'_answers'));
 
-        // Nur Optionen dieser Umfrage zulassen (vorher: beliebige option_id)
-        $validOptions = $poll->options()->whereIn('id', $answers)->count();
-        if ($answers === [] || $validOptions !== count($answers)) {
+        try {
+            $polls->vote($poll, $request->user(), $answers);
+        } catch (HttpException $e) {
             return redirect()->back()->with([
                 'type' => 'warning',
-                'Meldung' => 'Ungültige Auswahl.',
+                'Meldung' => $e->getMessage(),
             ]);
         }
-
-        if ($poll->votes->firstWhere('author_id', auth()->id()) != null) {
-            return redirect()->back()->with([
-                'type' => 'warning',
-                'Meldung' => 'Stimme wurde bereits abgegeben.',
-            ]);
-        }
-
-        if (count($answers) > $poll->max_number) {
-            return redirect()->back()->with([
-                'type' => 'warning',
-                'Meldung' => 'Zuviele Antworten ausgewählt.',
-            ]);
-        }
-
-        $poll->votes()->insert([
-            'poll_id' => $poll->id,
-            'author_id' => auth()->id(),
-        ]);
-
-        $query = [];
-        foreach ($answers as $answer) {
-            $query[] = [
-                'poll_id' => $poll->id,
-                'option_id' => $answer,
-            ];
-        }
-
-        $poll->answers()->insert($query);
 
         return redirect()->back()->with([
             'type' => 'success',
@@ -127,24 +96,30 @@ class PollController extends Controller
      *
      * @return RedirectResponse
      */
-    public function update(UpdatePollRequest $request, Poll $poll)
+    public function update(UpdatePollRequest $request, Poll $poll, PollService $polls)
     {
-        $poll->update($request->validated());
+        // Nur die eigene Umfrage (oder mit „edit posts“) – vorher jede Umfrage mit „create polls“
+        abort_unless((int) $poll->author_id === $request->user()->id || $request->user()->can('edit posts'), 403);
 
-        $options = [];
-        foreach ($request->options as $option) {
-            if ($option != '') {
-                $options[] = [
-                    'option' => $option,
-                    'poll_id' => $poll->id,
-                ];
-            }
+        $poll->fill([
+            'poll_name' => $request->input('poll_name'),
+            'description' => $request->input('description'),
+            'ends' => $request->input('ends'),
+        ]);
+
+        // Fragen, Antworten und „anonym/namentlich“ nur ändern, solange noch niemand abgestimmt hat
+        if ($poll->votes()->exists()) {
+            $poll->save();
+
+            return redirect()->back()->with([
+                'type' => 'info',
+                'Meldung' => 'Titel, Beschreibung und Ende geändert. Fragen und Antworten bleiben, weil bereits abgestimmt wurde.',
+            ]);
         }
 
-        if (count($options) > 1) {
-            $poll->options()->delete();
-            $poll->options()->insert($options);
-        }
+        $poll->anonymous = $request->boolean('anonymous', $poll->anonymous);
+        $poll->save();
+        $polls->saveQuestions($poll, PollService::questionsFromInput($request->all()));
 
         return redirect()->back()->with([
             'type' => 'success',

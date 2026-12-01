@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\API\V1;
 
+use App\Services\PollService;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
 use App\Mail\newFilesAddToPost;
 use App\Model\Comment;
 use App\Model\Poll;
@@ -10,7 +13,6 @@ use App\Model\UserRueckmeldungen;
 use App\Services\App\FeedbackService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
@@ -23,7 +25,10 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  */
 class FeedbackController extends ApiController
 {
-    public function __construct(private readonly FeedbackService $service) {}
+    public function __construct(
+        private readonly FeedbackService $service,
+        private readonly PollService $polls,
+    ) {}
 
     /**
      * Text-Rückmeldung geben.
@@ -135,46 +140,36 @@ class FeedbackController extends ApiController
     }
 
     /**
-     * Abstimmen (Enddatum, Höchstzahl, nur eigene Optionen).
+     * Abstimmen (Enddatum, je Frage mindestens eine und höchstens max_number Antworten, nur eigene Optionen).
+     * Bei anonymen Umfragen wird nur gezählt, nicht gespeichert, wer was gewählt hat.
      *
      * @subgroup Umfragen
      *
-     * @bodyParam option_ids int[] required
+     * @bodyParam answers object Antworten je Frage: {"question_id": [option_id, …]}. Example: {"3": [10], "4": [12, 13]}
+     * @bodyParam option_ids int[] Ältere App-Versionen: flache Liste; die Fragen werden über die Antworten zugeordnet.
      */
     public function vote(Request $request, Post $post): JsonResponse
     {
         $this->authorize('view', $post);
         $poll = $post->poll()->firstOrFail();
-        $request->validate(['option_ids' => 'required|array|min:1', 'option_ids.*' => 'integer|distinct']);
-        $user = $request->user();
+        $request->validate([
+            'answers' => 'nullable|array',
+            'answers.*' => 'array',
+            'answers.*.*' => 'integer',
+            'option_ids' => 'nullable|array',
+            'option_ids.*' => 'integer|distinct',
+        ]);
 
-        if ($poll->ends && $poll->ends->endOfDay()->isPast()) {
-            return response()->json(['message' => 'Die Umfrage ist beendet.'], 410);
-        }
-        $optionIds = $request->input('option_ids');
-        if (count($optionIds) > max(1, (int) $poll->max_number)) {
-            return response()->json(['message' => "Bitte wählen Sie höchstens {$poll->max_number} Antworten."], 422);
-        }
-        if ($poll->options()->whereIn('id', $optionIds)->count() !== count($optionIds)) {
-            return response()->json(['message' => 'Ungültige Antwortoption.'], 422);
-        }
+        // Neu: answers {question_id: [option_id]}; ältere App-Versionen: option_ids (Fragen werden zugeordnet)
+        $answers = PollService::normalizeAnswers($poll, $request->input('answers'), $request->input('option_ids'));
 
-        $voted = DB::transaction(function () use ($poll, $user, $optionIds) {
-            if ($poll->votes()->where('author_id', $user->id)->lockForUpdate()->exists()) {
-                return false;
-            }
-            $poll->votes()->create(['poll_id' => $poll->id, 'author_id' => $user->id]);
-            $poll->answers()->insert(array_map(fn ($id) => [
-                'poll_id' => $poll->id, 'option_id' => $id, 'created_at' => now(), 'updated_at' => now(),
-            ], $optionIds));
-
-            return true;
-        });
-        if (! $voted) {
-            return response()->json(['message' => 'Sie haben bereits abgestimmt.'], 409);
+        try {
+            $this->polls->vote($poll, $request->user(), $answers);
+        } catch (HttpException $e) {
+            return response()->json(['message' => $e->getMessage()], $e->getStatusCode());
         }
 
-        return response()->json(['data' => $this->presentPoll($poll->fresh(), $user->id)], 201);
+        return response()->json(['data' => $this->polls->present($poll->fresh(), $request->user()->id)], 201);
     }
 
     /**
@@ -237,22 +232,6 @@ class FeedbackController extends ApiController
 
     private function presentPoll(Poll $poll, int $userId): array
     {
-        $counts = $poll->answers()->selectRaw('option_id, count(*) as votes')->groupBy('option_id')->pluck('votes', 'option_id');
-
-        return [
-            'id' => $poll->id,
-            'name' => $poll->poll_name,
-            'description' => $poll->description,
-            'ends' => $poll->ends?->toDateString(),
-            'ended' => (bool) ($poll->ends && $poll->ends->endOfDay()->isPast()),
-            'max_number' => max(1, (int) $poll->max_number),
-            'total_votes' => $poll->votes()->count(),
-            'has_voted' => $poll->votes()->where('author_id', $userId)->exists(),
-            'options' => $poll->options()->orderBy('id')->get()->map(fn ($o) => [
-                'id' => $o->id,
-                'option' => $o->option,
-                'votes' => (int) ($counts[$o->id] ?? 0),
-            ])->all(),
-        ];
+        return $this->polls->present($poll, $userId);
     }
 }

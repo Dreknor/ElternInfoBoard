@@ -23,7 +23,7 @@
         $rmMain['email'] = ['Text (E-Mail)', 'Freie Antwort, kommt per E-Mail an.', 'Text-Rückmeldung einrichten'];
     }
     if ($canPolls) {
-        $rmMain['poll'] = ['Umfrage (anonym)', 'Abstimmung, Sie sehen nur das Ergebnis.', 'Umfrage einrichten'];
+        $rmMain['poll'] = ['Umfrage', 'Eine oder mehrere Fragen, anonym oder namentlich.', 'Umfrage einrichten'];
     }
     $rmMore = [
         'commentable' => 'Diskussion',

@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\API;
 
+use App\Services\PollService;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
 use App\Http\Controllers\Controller;
 use App\Model\Poll;
 use App\Model\Post;
@@ -52,40 +55,7 @@ class PollController extends Controller
             return response()->json(['error' => 'No poll found for this post'], 404);
         }
 
-        // Check if user has already voted
-        $userVote = $poll->votes()->where('author_id', $user->id)->first();
-        $hasVoted = !is_null($userVote);
-
-        // Umfragen sind anonym: Antworten sind nicht mit der Stimme verknüpft (B-24).
-        // Vorher wurde option_id mit Stimm-IDs verglichen und lieferte falsche Werte.
-        $userAnswers = [];
-
-        // Get options with vote counts
-        $options = $poll->options->map(function ($option) use ($poll) {
-            $voteCount = $poll->answers()->where('option_id', $option->id)->count();
-
-            return [
-                'id' => $option->id,
-                'option' => $option->option,
-                'votes' => $voteCount,
-            ];
-        });
-
-        $totalVotes = $poll->votes()->count();
-
-        return response()->json([
-            'poll' => [
-                'id' => $poll->id,
-                'poll_name' => $poll->poll_name,
-                'description' => $poll->description,
-                'ends' => $poll->ends?->toIso8601String(),
-                'max_number' => $poll->max_number,
-                'total_votes' => $totalVotes,
-                'has_voted' => $hasVoted,
-                'user_answers' => $userAnswers,
-                'options' => $options,
-            ],
-        ], 200);
+        return response()->json(['poll' => $this->legacy($poll, $user->id)], 200);
     }
 
     /**
@@ -129,86 +99,48 @@ class PollController extends Controller
             return response()->json(['error' => 'No poll found for this post'], 404);
         }
 
-        // Nach dem Ende keine Stimmen mehr (B-24)
-        if ($poll->ends && $poll->ends->endOfDay()->isPast()) {
-            return response()->json(['error' => 'Poll has ended', 'message' => 'Die Umfrage ist beendet.'], 410);
-        }
-
-        // Validate request
         $request->validate([
-            'option_ids' => 'required|array',
-            'option_ids.*' => 'required|integer|exists:poll_options,id',
+            'answers' => 'nullable|array',
+            'option_ids' => 'nullable|array',
+            'option_ids.*' => 'integer',
         ]);
 
-        $optionIds = $request->option_ids;
+        $polls = app(PollService::class);
+        $answers = PollService::normalizeAnswers($poll, $request->input('answers'), $request->input('option_ids'));
 
-        // Check if user has already voted
-        if ($poll->votes()->where('author_id', $user->id)->exists()) {
-            return response()->json([
-                'error' => 'User has already voted on this poll',
-            ], 409);
+        try {
+            $polls->vote($poll, $user, $answers);
+        } catch (HttpException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getStatusCode());
         }
-
-        // Check if number of selected options exceeds maximum
-        if (count($optionIds) > $poll->max_number) {
-            return response()->json([
-                'error' => 'Too many options selected. Maximum allowed: ' . $poll->max_number,
-            ], 400);
-        }
-
-        // Verify all options belong to this poll
-        $validOptions = $poll->options()->whereIn('id', $optionIds)->count();
-        if ($validOptions !== count($optionIds)) {
-            return response()->json([
-                'error' => 'One or more invalid option IDs provided',
-            ], 400);
-        }
-
-        // Create vote record
-        $poll->votes()->create([
-            'poll_id' => $poll->id,
-            'author_id' => $user->id,
-        ]);
-
-        // Create answer records
-        $answers = [];
-        foreach ($optionIds as $optionId) {
-            $answers[] = [
-                'poll_id' => $poll->id,
-                'option_id' => $optionId,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ];
-        }
-        $poll->answers()->insert($answers);
-
-        // Get updated poll data
-        $options = $poll->options->map(function ($option) use ($poll) {
-            $voteCount = $poll->answers()->where('option_id', $option->id)->count();
-
-            return [
-                'id' => $option->id,
-                'option' => $option->option,
-                'votes' => $voteCount,
-            ];
-        });
-
-        $totalVotes = $poll->votes()->count();
 
         return response()->json([
             'success' => 'Vote submitted successfully',
-            'poll' => [
-                'id' => $poll->id,
-                'poll_name' => $poll->poll_name,
-                'description' => $poll->description,
-                'ends' => $poll->ends?->toIso8601String(),
-                'max_number' => $poll->max_number,
-                'total_votes' => $totalVotes,
-                'has_voted' => true,
-                'user_answers' => $optionIds,
-                'options' => $options,
-            ],
+            'poll' => $this->legacy($poll->fresh(), $user->id),
         ], 200);
+    }
+
+    /**
+     * Bisheriges Antwortformat dieser (alten) API, ergänzt um `anonymous` und `questions`.
+     */
+    private function legacy(\App\Model\Poll $poll, int $userId): array
+    {
+        $data = app(PollService::class)->present($poll, $userId);
+
+        return [
+            'id' => $data['id'],
+            'poll_name' => $data['name'],
+            'description' => $data['description'],
+            'ends' => $poll->ends?->toIso8601String(),
+            'max_number' => $data['max_number'],
+            'anonymous' => $data['anonymous'],
+            'total_votes' => $data['total_votes'],
+            'has_voted' => $data['has_voted'],
+            // Umfragen sind anonym bzw. Antworten werden nicht an die eigene Stimme zurückgegeben (B-24)
+            'user_answers' => [],
+            'options' => $data['options'],
+            'questions' => $data['questions'],
+        ];
     }
 }
 

@@ -21,13 +21,16 @@ class PollControllerTest extends TestCase
      */
     public function store_creates_new_poll(): void
     {
+        \Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'create polls', 'guard_name' => 'web']);
         $user = User::factory()->create(['password_changed_at' => now()]);
+        $user->givePermissionTo('create polls');
         $post = Post::factory()->create(['author' => $user->id]);
 
+        // Altes Formularformat (Titel + Antworten) wird zu einer Umfrage mit einer Frage
         $response = $this->actingAs($user)->post("poll/{$post->id}/create", [
-            'question' => 'Was ist deine Lieblingsfarbe?',
+            'poll_name' => 'Was ist deine Lieblingsfarbe?',
+            'ends' => now()->addDays(3)->toDateString(),
             'max_number' => 1,
-            'multiple' => false,
             'options' => ['Rot', 'Blau', 'Grün'],
         ]);
 
@@ -35,13 +38,11 @@ class PollControllerTest extends TestCase
 
         $this->assertDatabaseHas('polls', [
             'post_id' => $post->id,
-            'question' => 'Was ist deine Lieblingsfarbe?',
+            'poll_name' => 'Was ist deine Lieblingsfarbe?',
             'author_id' => $user->id,
         ]);
-
-        $this->assertDatabaseHas('poll__options', [
-            'option' => 'Rot',
-        ]);
+        $this->assertDatabaseHas('poll_questions', ['question' => 'Was ist deine Lieblingsfarbe?']);
+        $this->assertDatabaseHas('poll_options', ['option' => 'Rot']);
     }
 
     /**
@@ -81,10 +82,9 @@ class PollControllerTest extends TestCase
             'author_id' => $user->id,
         ]);
 
-        $this->assertDatabaseHas('poll_answers', [
-            'poll_id' => $poll->id,
-            'option_id' => $option->id,
-        ]);
+        // Anonym: nur gezählt, keine Antwortzeile
+        $this->assertSame(1, (int) $option->fresh()->votes_count);
+        $this->assertDatabaseMissing('poll_answers', ['poll_id' => $poll->id]);
     }
 
     /**
@@ -108,7 +108,7 @@ class PollControllerTest extends TestCase
 
         $response->assertRedirect();
         $response->assertSessionHas('type', 'warning');
-        $response->assertSessionHas('Meldung', 'Stimme wurde bereits abgegeben.');
+        $response->assertSessionHas('Meldung', 'Sie haben bereits abgestimmt.');
     }
 
     /**
@@ -132,7 +132,7 @@ class PollControllerTest extends TestCase
 
         $response->assertRedirect();
         $response->assertSessionHas('type', 'warning');
-        $response->assertSessionHas('Meldung', 'Zuviele Antworten ausgewählt.');
+        $response->assertSessionHas('Meldung', fn ($m) => str_contains($m, 'nur eine Antwort'));
     }
 
     /**

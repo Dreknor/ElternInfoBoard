@@ -291,7 +291,7 @@ class SecurityHardeningTest extends TestCase
 
         // Option einer anderen Umfrage
         $this->actingAs($author)->post("poll/{$post->id}/vote", ["{$poll->id}_answers" => [$foreignOption->id]])
-            ->assertSessionHas('Meldung', 'Ungültige Auswahl.');
+            ->assertSessionHas('Meldung', 'Ungültige Antwortoption.');
         $this->assertSame(0, $poll->votes()->count());
 
         $this->actingAs($author)->post("poll/{$post->id}/vote", ["{$poll->id}_answers" => [$option->id]])
