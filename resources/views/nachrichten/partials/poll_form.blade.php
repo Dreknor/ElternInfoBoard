@@ -66,12 +66,12 @@
         <div class="col-12 col-md-8">
             <fieldset class="form-group" @disabled($locked)>
                 <legend class="col-form-label pt-0" style="font-size: 1rem;">Wer sieht, wer was gewählt hat?</legend>
-                <div class="d-flex flex-column gap-1">
-                    <label class="d-flex align-items-start gap-2 mb-1">
+                <div style="display: flex; flex-direction: column; gap: .25rem;">
+                    <label style="display: flex; align-items: flex-start; gap: .5rem; margin-bottom: .25rem;">
                         <input type="radio" name="anonymous" value="1" @checked($anonymous) class="mt-1">
                         <span><strong>Anonym</strong> – niemand, auch nicht Sie. Gespeichert wird nur, wie oft jede Antwort gewählt wurde.</span>
                     </label>
-                    <label class="d-flex align-items-start gap-2">
+                    <label style="display: flex; align-items: flex-start; gap: .5rem;">
                         <input type="radio" name="anonymous" value="0" @checked(! $anonymous) class="mt-1">
                         <span><strong>Namentlich</strong> – Sie sehen, wer was gewählt hat. Eltern sehen das vor dem Abstimmen.</span>
                     </label>
@@ -91,14 +91,14 @@
         <template x-for="(q, i) in questions" :key="i">
             <div class="card mb-3" style="border-color: var(--color-card-border);">
                 <div class="card-body">
-                    <div class="d-flex flex-wrap align-items-end gap-2 mb-2">
-                        <label class="flex-grow-1 mb-0" style="min-width: 14rem;">
+                    <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem; margin-bottom: .5rem;">
+                        <label class="mb-0" style="flex: 1 1 16rem; min-width: 0;">
                             <span class="d-block font-weight-bold" x-text="'Frage ' + (i + 1)"></span>
                             <input type="text" class="form-control" maxlength="240" required
                                    :name="'questions[' + i + '][question]'" x-model="q.question">
                         </label>
-                        <label class="mb-0" style="width: 11rem;">
-                            <span class="d-block">Antworten je Person: höchstens</span>
+                        <label class="mb-0" style="flex: 0 1 12rem;">
+                            <span class="d-block">Höchstens … Antworten</span>
                             <input type="number" min="1" class="form-control" required
                                    :max="q.options.length" :name="'questions[' + i + '][max_number]'" x-model.number="q.max_number">
                         </label>
@@ -109,7 +109,7 @@
                     </div>
                     <ul class="list-group">
                         <template x-for="(o, j) in q.options" :key="j">
-                            <li class="list-group-item d-flex gap-2 align-items-center">
+                            <li class="list-group-item" style="display: flex; gap: .5rem; align-items: center;">
                                 <input type="text" class="form-control" maxlength="240"
                                        :required="j < 2"
                                        :aria-label="'Frage ' + (i + 1) + ', Antwort ' + (j + 1)"
