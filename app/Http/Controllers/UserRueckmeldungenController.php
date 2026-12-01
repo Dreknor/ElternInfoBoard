@@ -51,16 +51,9 @@ class UserRueckmeldungenController extends Controller implements HasMiddleware
         }
         $target = $resolved['target'];
 
-        // Server-seitige Validierung: mindestens eine Antwort muss vorhanden sein
-        $requestAnswers = $request->input('answers', []);
-        $hasOptions = !empty($requestAnswers['options'] ?? []);
-        $hasText = collect($requestAnswers['text'] ?? [])->filter(fn ($v) => filled($v))->isNotEmpty();
-
-        if (! $hasOptions && ! $hasText) {
-            return redirect()->back()->with([
-                'type' => 'warning',
-                'Meldung' => 'Bitte beantworten Sie mindestens eine Frage.',
-            ]);
+        // Gleiche Regeln wie in der App: Optionen dieser Abfrage, Pflichtfelder, Mindest- und Höchstzahl
+        if ($invalid = $this->invalidAbfrageAnswers($request, $rueckmeldung)) {
+            return $invalid;
         }
 
         // Transaktion: UserRueckmeldung und Antworten werden gemeinsam gespeichert
@@ -218,6 +211,9 @@ class UserRueckmeldungenController extends Controller implements HasMiddleware
                 }
                 break;
             case 'abfrage':
+                if ($invalid = $this->invalidAbfrageAnswers($request, $rueckmeldung)) {
+                    return $invalid;
+                }
                 AbfrageAntworten::where('rueckmeldung_id', $userRueckmeldungen->id)->delete();
 
                 $this->generateAnswerModels($request, $userRueckmeldungen);
@@ -278,6 +274,26 @@ class UserRueckmeldungenController extends Controller implements HasMiddleware
     }
 
     /** Rückmeldung nur zu sichtbaren Beiträgen mit offener Frist (gemeinsame Regel mit der App-API). */
+    /**
+     * Prüft die Antworten einer Abfrage aus dem Web-Formular; gibt bei Fehlern die Weiterleitung zurück.
+     */
+    public function invalidAbfrageAnswers(Request $request, Rueckmeldungen $rueckmeldung): ?RedirectResponse
+    {
+        try {
+            app(FeedbackService::class)->validateAbfrageAnswers(
+                $rueckmeldung,
+                FeedbackService::answersFromWebForm((array) $request->input('answers', []))
+            );
+        } catch (HttpException $e) {
+            return redirect()->back()->withInput()->with([
+                'type' => 'warning',
+                'Meldung' => $e->getMessage(),
+            ]);
+        }
+
+        return null;
+    }
+
     private function denyFeedback(Request $request, ?Post $post): ?RedirectResponse
     {
         try {

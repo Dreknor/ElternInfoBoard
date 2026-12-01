@@ -173,6 +173,7 @@ class PostPresenter
             'feedback_details' => $r ? [
                 'text' => $r->text,
                 'max_answers' => $r->max_answers,
+                'min_answers' => (int) $r->min_answers,
                 'options' => $r->type === 'abfrage' ? $r->options->map(fn ($o) => [
                     'id' => $o->id,
                     'type' => $o->type,

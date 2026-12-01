@@ -117,32 +117,8 @@ class FeedbackService
     public function storeAbfrage(User $user, Post $post, array $answers, ?int $replaceId = null, ?int $childId = null): UserRueckmeldungen
     {
         $rueckmeldung = $this->requireFeedback($user, $post, 'abfrage');
-        $options = $rueckmeldung->options()->get()->keyBy('id');
 
-        $clean = [];
-        foreach ($answers as $optionId => $value) {
-            $option = $options->get((int) $optionId);
-            // Nur Optionen dieser Abfrage (vorher waren fremde Optionen beschreibbar).
-            if (! $option || $option->type === 'trenner') {
-                throw new HttpException(422, 'Ungültige Antwortoption.');
-            }
-            $value = is_bool($value) ? ($value ? '1' : '') : trim((string) $value);
-            if ($value !== '' && $value !== '0') {
-                $clean[$option->id] = $option->type === 'check' ? '1' : mb_substr($value, 0, 5000);
-            }
-        }
-
-        if (empty($clean)) {
-            throw new HttpException(422, 'Bitte beantworten Sie mindestens eine Frage.');
-        }
-        $missing = $options->filter(fn ($o) => $o->required && $o->type !== 'trenner' && ! isset($clean[$o->id]));
-        if ($missing->isNotEmpty()) {
-            throw new HttpException(422, 'Bitte füllen Sie alle Pflichtfelder aus: '.$missing->pluck('option')->implode(', '));
-        }
-        $checked = $options->filter(fn ($o) => $o->type === 'check' && isset($clean[$o->id]))->count();
-        if ($rueckmeldung->max_answers && $checked > $rueckmeldung->max_answers) {
-            throw new HttpException(422, "Bitte wählen Sie höchstens {$rueckmeldung->max_answers} Optionen.");
-        }
+        $clean = $this->validateAbfrageAnswers($rueckmeldung, $answers);
 
         if ($replaceId) {
             $target = UserRueckmeldungen::query()->where('post_id', $post->id)->find($replaceId);
@@ -186,6 +162,81 @@ class FeedbackService
 
             return $response->load('answers.option');
         });
+    }
+
+    /**
+     * Prüft Antworten auf eine Abfrage (für Web, Verwaltung und App gleich) und gibt sie bereinigt
+     * zurück: option_id => Wert ("1" für angekreuzte Auswahl-Antworten).
+     *
+     * Regeln: nur Optionen dieser Abfrage, mindestens eine Antwort, Pflicht-Texteingaben ausgefüllt,
+     * angekreuzte Auswahl-Antworten zwischen min_answers und max_answers (0 = keine Grenze).
+     *
+     * @param  array<int|string, mixed>  $answers
+     * @return array<int, string>
+     *
+     * @throws HttpException 422 mit deutscher Meldung
+     */
+    public function validateAbfrageAnswers(Rueckmeldungen $rueckmeldung, array $answers): array
+    {
+        $options = $rueckmeldung->options()->get()->keyBy('id');
+
+        $clean = [];
+        foreach ($answers as $optionId => $value) {
+            $option = $options->get((int) $optionId);
+            // Nur Optionen dieser Abfrage (vorher waren fremde Optionen beschreibbar).
+            if (! $option || $option->type === 'trenner') {
+                throw new HttpException(422, 'Ungültige Antwortoption.');
+            }
+            $value = is_bool($value) ? ($value ? '1' : '') : trim((string) $value);
+            if ($value !== '' && $value !== '0') {
+                $clean[$option->id] = $option->type === 'check' ? '1' : mb_substr($value, 0, 5000);
+            }
+        }
+
+        if (empty($clean)) {
+            throw new HttpException(422, 'Bitte beantworten Sie mindestens eine Frage.');
+        }
+
+        // „Pflicht“ gilt nur für Texteingaben – für Auswahl-Antworten regelt das min_answers
+        $missing = $options->filter(fn ($o) => $o->required && in_array($o->type, ['text', 'textbox'], true) && ! isset($clean[$o->id]));
+        if ($missing->isNotEmpty()) {
+            throw new HttpException(422, 'Bitte füllen Sie alle Pflichtfelder aus: '.$missing->pluck('option')->implode(', '));
+        }
+
+        $checked = $options->filter(fn ($o) => $o->type === 'check' && isset($clean[$o->id]))->count();
+        $min = (int) $rueckmeldung->min_answers;
+        $max = (int) $rueckmeldung->max_answers;
+
+        if ($min > 0 && $checked < $min) {
+            throw new HttpException(422, $min === 1
+                ? 'Bitte wählen Sie mindestens eine Antwort aus.'
+                : "Bitte wählen Sie mindestens {$min} Antworten aus.");
+        }
+        if ($max > 0 && $checked > $max) {
+            throw new HttpException(422, $max === 1
+                ? 'Bitte wählen Sie nur eine Antwort aus.'
+                : "Bitte wählen Sie höchstens {$max} Antworten aus.");
+        }
+
+        return $clean;
+    }
+
+    /**
+     * Wandelt das Web-Formular (answers[options][] und answers[text][id]) in option_id => Wert um.
+     *
+     * @return array<int, string>
+     */
+    public static function answersFromWebForm(array $input): array
+    {
+        $answers = [];
+        foreach ((array) ($input['options'] ?? []) as $optionId) {
+            $answers[(int) $optionId] = '1';
+        }
+        foreach ((array) ($input['text'] ?? []) as $optionId => $value) {
+            $answers[(int) $optionId] = (string) $value;
+        }
+
+        return $answers;
     }
 
     private function mailRecipient(User $user, Rueckmeldungen $rueckmeldung, string $text, string $subject): void

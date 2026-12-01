@@ -171,6 +171,7 @@ class RueckmeldungenController extends Controller
         $rueckmeldung->update([
             'text' => $request->description,
             'max_answers' => $request->max_number,
+            'min_answers' => (int) $request->input('min_number', 0),
         ]);
 
         AbfrageOptions::where('rueckmeldung_id', $rueckmeldung->id)->delete();
@@ -182,7 +183,8 @@ class RueckmeldungenController extends Controller
                     'rueckmeldung_id' => $rueckmeldung->id,
                     'type' => $request->types[$key],
                     'option' => $value,
-                    'required' => $request->required[$key],
+                    // „Pflicht“ gilt nur für Texteingaben; für Auswahl-Antworten gibt es min_answers
+                    'required' => ($request->types[$key] ?? 'check') === 'check' ? 0 : (int) ($request->required[$key] ?? 0),
                 ];
             }
 
@@ -406,9 +408,13 @@ class RueckmeldungenController extends Controller
                 'Meldung' => 'Berechtigung fehlt',
             ]);
         }
-        AbfrageAntworten::where('rueckmeldung_id', $userrueckmeldung->id)->delete();
+        // Vorher `new UserRueckmeldungenController` ohne den nötigen Konstruktor-Parameter (Absturz)
+        $userrueckmeldungenController = app(UserRueckmeldungenController::class);
+        if ($invalid = $userrueckmeldungenController->invalidAbfrageAnswers($request, $rueckmeldung)) {
+            return $invalid;
+        }
 
-        $userrueckmeldungenController = new UserRueckmeldungenController;
+        AbfrageAntworten::where('rueckmeldung_id', $userrueckmeldung->id)->delete();
         $userrueckmeldungenController->generateAnswerModels($request, $userrueckmeldung);
 
         return redirect()->back()->with([
@@ -452,6 +458,11 @@ class RueckmeldungenController extends Controller
             ]);
         }
 
+        $userrueckmeldungenController = app(UserRueckmeldungenController::class);
+        if ($invalid = $userrueckmeldungenController->invalidAbfrageAnswers($request, $rueckmeldung)) {
+            return $invalid;
+        }
+
         $newUserRueckmeldung = new UserRueckmeldungen([
             'post_id' => $rueckmeldung->post_id,
             'users_id' => $request->user,
@@ -459,8 +470,6 @@ class RueckmeldungenController extends Controller
             'rueckmeldung_number' => ($userRueckmeldung->first() != null) ? $userRueckmeldung->first()->rueckmeldung_number : 1,
         ]);
         $newUserRueckmeldung->save();
-
-        $userrueckmeldungenController = new UserRueckmeldungenController;
 
         $userrueckmeldungenController->generateAnswerModels($request, $newUserRueckmeldung);
 
@@ -510,6 +519,7 @@ class RueckmeldungenController extends Controller
         $rueckmeldung->text = $request->description;
         $rueckmeldung->post_id = $posts_id;
         $rueckmeldung->max_answers = ($request->max_number > 0) ? $request->max_number : '0';
+        $rueckmeldung->min_answers = (int) $request->input('min_number', 0);
         $rueckmeldung->save();
 
         $options = [];
@@ -519,7 +529,8 @@ class RueckmeldungenController extends Controller
                 $options[] = [
                     'rueckmeldung_id' => $rueckmeldung->id,
                     'type' => $request->types[$key],
-                    'required' => $request->required[$key],
+                    // „Pflicht“ gilt nur für Texteingaben; für Auswahl-Antworten gibt es min_answers
+                    'required' => ($request->types[$key] ?? 'check') === 'check' ? 0 : (int) ($request->required[$key] ?? 0),
                     'option' => $value,
                 ];
             }

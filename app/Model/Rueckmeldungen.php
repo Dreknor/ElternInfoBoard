@@ -25,12 +25,12 @@ class Rueckmeldungen extends Model
     /**
      * @var array
      */
-    protected $fillable = ['post_id', 'empfaenger', 'ende', 'text', 'pflicht', 'type', 'commentable', 'max_answers', 'multiple', 'liste_id', 'terminliste_start_date', 'terminliste_end_date', 'scope'];
+    protected $fillable = ['post_id', 'empfaenger', 'ende', 'text', 'pflicht', 'type', 'commentable', 'max_answers', 'min_answers', 'multiple', 'liste_id', 'terminliste_start_date', 'terminliste_end_date', 'scope'];
 
     /**
      * @var array
      */
-    protected $visible = ['post_id', 'empfaenger', 'ende', 'text', 'pflicht', 'type', 'max_answers', 'multiple', 'liste_id', 'terminliste_start_date', 'terminliste_end_date', 'commentable', 'scope'];
+    protected $visible = ['post_id', 'empfaenger', 'ende', 'text', 'pflicht', 'type', 'max_answers', 'min_answers', 'multiple', 'liste_id', 'terminliste_start_date', 'terminliste_end_date', 'commentable', 'scope'];
 
     /**
      * @var array
@@ -117,5 +117,22 @@ class Rueckmeldungen extends Model
     public function getActiveAttribute(): bool
     {
         return $this->ende && $this->ende->isFuture();
+    }
+
+    /**
+     * Hinweis für Eltern zur Zahl der anzukreuzenden Auswahl-Antworten, z. B. „bitte 1 bis 2 Antworten ankreuzen“.
+     */
+    public function answerRangeHint(): ?string
+    {
+        $min = (int) $this->min_answers;
+        $max = (int) $this->max_answers;
+
+        return match (true) {
+            $min > 0 && $max > 0 && $min === $max => $min === 1 ? 'bitte genau eine Antwort ankreuzen' : "bitte genau {$min} Antworten ankreuzen",
+            $min > 0 && $max > 0 => "bitte {$min} bis {$max} Antworten ankreuzen",
+            $min > 0 => $min === 1 ? 'bitte mindestens eine Antwort ankreuzen' : "bitte mindestens {$min} Antworten ankreuzen",
+            $max > 1 => "höchstens {$max} Antworten",
+            default => null,
+        };
     }
 }
