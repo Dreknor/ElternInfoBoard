@@ -494,10 +494,13 @@
     .pe-alert { border-radius: 10px; padding: .75rem 1rem; }
     .pe-alert-danger { background: #fdf1ef; border: 1px solid #d4544a; color: #7a1a12; }
     .pe-list { margin: 0; padding-left: 1.2rem; }
-    @media (prefers-color-scheme: dark) {
-        :root:not([data-theme="light"]) .pe-urgent-on { background: rgba(180, 35, 24, .12); }
-        :root:not([data-theme="light"]) .pe-urgent-text, :root:not([data-theme="light"]) .pe-urgent-sub, :root:not([data-theme="light"]) .pe-urgent-count, :root:not([data-theme="light"]) .pe-urgent-list { color: #f4b4ac; }
-    }
+    /* Dunkelmodus des Boards (html.dark, gesetzt vom Theme) – nicht die Systemeinstellung des Geräts */
+    html.dark .pe-urgent { border-color: #7a2a22; }
+    html.dark .pe-urgent-on { background: #3a1714; border-color: #e5675c; }
+    html.dark .pe-urgent-text, html.dark .pe-urgent-count { color: #ffb4ab; }
+    html.dark .pe-urgent-sub, html.dark .pe-urgent-list { color: #f2d0cc; }
+    html.dark .pe-urgent-body { border-top-color: #7a2a22; }
+    html.dark .pe-alert-danger { background: #3a1714; border-color: #e5675c; color: #ffb4ab; }
 </style>
 @endpush
 
