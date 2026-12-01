@@ -177,6 +177,9 @@
                  showConfirmation: false,
                  answerSummary: [],
                  emptyError: false,
+                 rangeError: '',
+                 minAnswers: {{ (int) $nachricht->rueckmeldung->min_answers }},
+                 maxAnswers: {{ (int) $nachricht->rueckmeldung->max_answers }},
                  options: @js($nachricht->rueckmeldung->options->toArray()),
 
                  prepareSubmit() {
@@ -205,6 +208,18 @@
                          return;
                      }
 
+                     // Mindest- und Höchstzahl der Auswahl-Antworten (wird auch auf dem Server geprüft)
+                     this.rangeError = '';
+                     const checkedCount = this.options.filter(o => o.type === 'check' && checkedOptions.includes(String(o.id))).length;
+                     if (this.minAnswers > 0 && checkedCount < this.minAnswers) {
+                         this.rangeError = this.minAnswers === 1 ? 'Bitte wählen Sie mindestens eine Antwort aus.' : 'Bitte wählen Sie mindestens ' + this.minAnswers + ' Antworten aus.';
+                         return;
+                     }
+                     if (this.maxAnswers > 0 && checkedCount > this.maxAnswers) {
+                         this.rangeError = this.maxAnswers === 1 ? 'Bitte wählen Sie nur eine Antwort aus.' : 'Bitte wählen Sie höchstens ' + this.maxAnswers + ' Antworten aus.';
+                         return;
+                     }
+
                      this.showConfirmation = true;
                  },
 
@@ -222,7 +237,7 @@
                     </div>
                     <div>
                         <h6 class="text-white font-semibold mb-0">{{$nachricht->rueckmeldung->text}}@if($rueckmeldungTarget->isChild()) – {{ $rueckmeldungTarget->child->first_name }}@endif</h6>
-                        <p class="text-white/70 text-xs mb-0" x-show="!showConfirmation">Bitte beantworten Sie die folgenden Fragen</p>
+                        <p class="text-white/70 text-xs mb-0" x-show="!showConfirmation">Bitte beantworten Sie die folgenden Fragen{{ $nachricht->rueckmeldung->answerRangeHint() ? ' – '.$nachricht->rueckmeldung->answerRangeHint() : '' }}</p>
                         <p class="text-white/70 text-xs mb-0" x-show="showConfirmation" x-cloak>Bitte überprüfen Sie Ihre Antworten vor dem Absenden</p>
                     </div>
                 </div>
@@ -289,6 +304,13 @@
                                 </div>
                             @endif
                         @endforeach
+
+                        <!-- Fehler bei Mindest-/Höchstzahl -->
+                        <div x-show="rangeError" x-cloak
+                             class="p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2">
+                            <i class="fas fa-exclamation-circle text-red-500 flex-shrink-0"></i>
+                            <p class="text-red-600 text-sm font-medium mb-0" x-text="rangeError"></p>
+                        </div>
 
                         <!-- Fehler bei leerer Abgabe -->
                         <div x-show="emptyError" x-cloak

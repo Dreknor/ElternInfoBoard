@@ -71,6 +71,7 @@ class NachrichtenController extends Controller
      *       "is_commentable": boolean,
      *       "text": "string|null",
      *       "max_answers": "integer|null",
+     *       "min_answers": "integer",
      *       "options": [
      *         {
      *           "id": integer,
@@ -304,6 +305,7 @@ class NachrichtenController extends Controller
                 $feedbackInfo['is_commentable'] = (bool) $nachricht->rueckmeldung->commentable;
                 $feedbackInfo['text'] = $nachricht->rueckmeldung->text;
                 $feedbackInfo['max_answers'] = $nachricht->rueckmeldung->max_answers;
+                $feedbackInfo['min_answers'] = (int) $nachricht->rueckmeldung->min_answers;
 
                 // Füge Optionen hinzu (für Abfragen)
                 if ($nachricht->rueckmeldung->type === 'abfrage' && $nachricht->rueckmeldung->options) {
@@ -497,6 +499,7 @@ class NachrichtenController extends Controller
      *       "is_commentable": boolean,
      *       "text": "string|null",
      *       "max_answers": "integer|null",
+     *       "min_answers": "integer",
      *       "options": [
      *         {
      *           "id": integer,
@@ -702,6 +705,7 @@ class NachrichtenController extends Controller
             $feedbackInfo['is_commentable'] = (bool) $post->rueckmeldung->commentable;
             $feedbackInfo['text'] = $post->rueckmeldung->text;
             $feedbackInfo['max_answers'] = $post->rueckmeldung->max_answers;
+            $feedbackInfo['min_answers'] = (int) $post->rueckmeldung->min_answers;
 
             // Füge Optionen hinzu (für Abfragen)
             if ($post->rueckmeldung->type === 'abfrage' && $post->rueckmeldung->options) {

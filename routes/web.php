@@ -486,6 +486,10 @@ Route::middleware('auth')->group(function () {
         Route::put('/einstellungen/navigation', [\App\Http\Controllers\User\UserNavigationController::class, 'update'])
             ->name('user.navigation.update');
 
+        // Ansicht „Neue Mitteilung“ (neu/klassisch)
+        Route::put('/einstellungen/beitragsansicht', [\App\Http\Controllers\User\UserPostEditorController::class, 'update'])
+            ->name('user.post-editor.update');
+
         // Downloads
         Route::get('/files', [FileController::class, 'index']);
         Route::post('/files', [FileController::class, 'store'])->middleware(['permission:upload files']);

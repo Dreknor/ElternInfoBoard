@@ -17,6 +17,7 @@ use App\Model\Rueckmeldungen;
 use App\Model\UserRueckmeldungen;
 use App\Services\Notifications\NotificationCategory;
 use App\Services\Notifications\NotificationPreferences;
+use App\Support\PostDateDetector;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -30,6 +31,23 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class RueckmeldungenController extends Controller
 {
+    /**
+     * Nach Schritt 2: ggf. einen Termin vorschlagen, sonst zum Ziel weiterleiten.
+     */
+    private function afterStep2(?Post $post, string $target, string $meldung = 'Rückmeldung erstellt.'): RedirectResponse
+    {
+        if ($post !== null) {
+            if ($redirect = PostDateDetector::suggestionRedirect($post, $meldung)) {
+                return $redirect;
+            }
+        }
+
+        return redirect()->to($target)->with([
+            'type' => 'success',
+            'Meldung' => $meldung,
+        ]);
+    }
+
     /**
      * Rückmeldungen eines Beitrags anlegen, ändern oder löschen dürfen nur Autor, „edit posts“
      * und „manage rueckmeldungen“. Vorher waren mehrere dieser Routen für jedes Konto offen.
@@ -153,6 +171,7 @@ class RueckmeldungenController extends Controller
         $rueckmeldung->update([
             'text' => $request->description,
             'max_answers' => $request->max_number,
+            'min_answers' => (int) $request->input('min_number', 0),
         ]);
 
         AbfrageOptions::where('rueckmeldung_id', $rueckmeldung->id)->delete();
@@ -164,7 +183,8 @@ class RueckmeldungenController extends Controller
                     'rueckmeldung_id' => $rueckmeldung->id,
                     'type' => $request->types[$key],
                     'option' => $value,
-                    'required' => $request->required[$key],
+                    // „Pflicht“ gilt nur für Texteingaben; für Auswahl-Antworten gibt es min_answers
+                    'required' => ($request->types[$key] ?? 'check') === 'check' ? 0 : (int) ($request->required[$key] ?? 0),
                 ];
             }
 
@@ -362,10 +382,7 @@ class RueckmeldungenController extends Controller
         $rueckmeldung->post_id = $posts_id;
         $rueckmeldung->save();
 
-        return redirect()->to(url('/home'))->with([
-            'type' => 'success',
-            'Meldung' => 'Rückmeldung erstellt.',
-        ]);
+        return $this->afterStep2(Post::find($posts_id), url('/home'));
     }
 
     public function editUserAbfrage(Rueckmeldungen $rueckmeldung, UserRueckmeldungen $userrueckmeldung)
@@ -391,9 +408,13 @@ class RueckmeldungenController extends Controller
                 'Meldung' => 'Berechtigung fehlt',
             ]);
         }
-        AbfrageAntworten::where('rueckmeldung_id', $userrueckmeldung->id)->delete();
+        // Vorher `new UserRueckmeldungenController` ohne den nötigen Konstruktor-Parameter (Absturz)
+        $userrueckmeldungenController = app(UserRueckmeldungenController::class);
+        if ($invalid = $userrueckmeldungenController->invalidAbfrageAnswers($request, $rueckmeldung)) {
+            return $invalid;
+        }
 
-        $userrueckmeldungenController = new UserRueckmeldungenController;
+        AbfrageAntworten::where('rueckmeldung_id', $userrueckmeldung->id)->delete();
         $userrueckmeldungenController->generateAnswerModels($request, $userrueckmeldung);
 
         return redirect()->back()->with([
@@ -437,6 +458,11 @@ class RueckmeldungenController extends Controller
             ]);
         }
 
+        $userrueckmeldungenController = app(UserRueckmeldungenController::class);
+        if ($invalid = $userrueckmeldungenController->invalidAbfrageAnswers($request, $rueckmeldung)) {
+            return $invalid;
+        }
+
         $newUserRueckmeldung = new UserRueckmeldungen([
             'post_id' => $rueckmeldung->post_id,
             'users_id' => $request->user,
@@ -444,8 +470,6 @@ class RueckmeldungenController extends Controller
             'rueckmeldung_number' => ($userRueckmeldung->first() != null) ? $userRueckmeldung->first()->rueckmeldung_number : 1,
         ]);
         $newUserRueckmeldung->save();
-
-        $userrueckmeldungenController = new UserRueckmeldungenController;
 
         $userrueckmeldungenController->generateAnswerModels($request, $newUserRueckmeldung);
 
@@ -495,6 +519,7 @@ class RueckmeldungenController extends Controller
         $rueckmeldung->text = $request->description;
         $rueckmeldung->post_id = $posts_id;
         $rueckmeldung->max_answers = ($request->max_number > 0) ? $request->max_number : '0';
+        $rueckmeldung->min_answers = (int) $request->input('min_number', 0);
         $rueckmeldung->save();
 
         $options = [];
@@ -504,7 +529,8 @@ class RueckmeldungenController extends Controller
                 $options[] = [
                     'rueckmeldung_id' => $rueckmeldung->id,
                     'type' => $request->types[$key],
-                    'required' => $request->required[$key],
+                    // „Pflicht“ gilt nur für Texteingaben; für Auswahl-Antworten gibt es min_answers
+                    'required' => ($request->types[$key] ?? 'check') === 'check' ? 0 : (int) ($request->required[$key] ?? 0),
                     'option' => $value,
                 ];
             }
@@ -513,10 +539,7 @@ class RueckmeldungenController extends Controller
 
         AbfrageOptions::insert($options);
 
-        return redirect()->to(url('/home'))->with([
-            'type' => 'success',
-            'Meldung' => 'Rückmeldung erstellt.',
-        ]);
+        return $this->afterStep2(Post::find($posts_id), url('/home'));
     }
 
     /**
@@ -542,10 +565,7 @@ class RueckmeldungenController extends Controller
         $rueckmeldung->empfaenger = auth()->user()->email;
         $rueckmeldung->save();
 
-        return redirect()->to(url('post/'.$posts_id))->with([
-            'type' => 'success',
-            'Meldung' => 'Terminlisten-Rückmeldung erstellt.',
-        ]);
+        return $this->afterStep2(Post::find($posts_id), url('post/'.$posts_id), 'Terminlisten-Rückmeldung erstellt.');
     }
 
     /**

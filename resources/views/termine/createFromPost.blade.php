@@ -26,13 +26,13 @@
                                         <div class="col-l-6 col-md-6 col-sm-12">
                                             <div class="form-group">
                                                 <label for="start">Start</label>
-                                                <input type="datetime-local" value="{{old('start', $termin?->start)}}" id="start" class="form-control border-input date-input" name="start" required >
+                                                <input type="datetime-local" value="{{old('start', $termin?->start?->format('Y-m-d\TH:i'))}}" id="start" class="form-control border-input date-input" name="start" required >
                                             </div>
                                         </div>
                                         <div class="col-l-6 col-md-6 col-sm-12">
                                             <div class="form-group">
                                                 <label for="ende">Ende</label>
-                                                <input type="datetime-local" value="{{old('ende', $termin?->ende)}}" id="ende" class="form-control border-input date-input" name="ende" required >
+                                                <input type="datetime-local" value="{{old('ende', $termin?->ende?->format('Y-m-d\TH:i'))}}" id="ende" class="form-control border-input date-input" name="ende" required >
                                             </div>
                                         </div>
                                     </div>
@@ -41,8 +41,8 @@
                                             <div class="form-group">
                                                 <label for="fullDay">Ganztägig?</label>
                                                 <select name="fullDay" id="fullDay" class=custom-select>
-                                                    <option value="" selected>nein</option>
-                                                    <option value="1">ja</option>
+                                                    <option value="" @selected(! old('fullDay', $termin?->fullDay))>nein</option>
+                                                    <option value="1" @selected(old('fullDay', $termin?->fullDay))>ja</option>
                                                 </select>
                                             </div>
                                         </div>

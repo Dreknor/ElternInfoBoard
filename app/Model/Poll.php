@@ -13,12 +13,13 @@ class Poll extends Model
     use HasFactory;
     use SoftDeletes;
 
-    protected $fillable = ['poll_name', 'description', 'ends', 'post_id', 'author_id', 'max_number'];
+    protected $fillable = ['poll_name', 'description', 'ends', 'post_id', 'author_id', 'max_number', 'anonymous'];
 
     protected function casts(): array
     {
         return [
             'ends' => 'date',
+            'anonymous' => 'boolean',
         ];
     }
 
@@ -45,5 +46,20 @@ class Poll extends Model
     public function answers(): HasMany
     {
         return $this->hasMany(Poll_Answers::class, 'poll_id');
+    }
+
+    public function questions(): HasMany
+    {
+        return $this->hasMany(PollQuestion::class, 'poll_id')->orderBy('position')->orderBy('id');
+    }
+
+    public function hasEnded(): bool
+    {
+        return $this->ends !== null && $this->ends->copy()->endOfDay()->isPast();
+    }
+
+    public function hasVoted(int $userId): bool
+    {
+        return $this->votes()->where('author_id', $userId)->exists();
     }
 }
