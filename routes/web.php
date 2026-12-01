@@ -104,6 +104,12 @@ Route::get('app/datenschutz', fn () => view('app.datenschutz', [
     'publisher' => str_replace('\n', "\n", (string) config('services.app.privacy_publisher')),
     'contact' => str_replace('\n', "\n", (string) config('services.app.privacy_contact')),
 ]))->name('app.privacy');
+// E-Mail-Zusammenfassung abbestellen (Link/List-Unsubscribe in der Mail, ohne Anmeldung, signierte URL).
+// POST ist von der CSRF-Prüfung ausgenommen (bootstrap/app.php), damit One-Click der Mailprogramme funktioniert.
+Route::middleware(['signed', 'throttle:30,1'])->group(function () {
+    Route::get('mail/abbestellen/{user}', [\App\Http\Controllers\MailUnsubscribeController::class, 'show'])->name('mail.unsubscribe');
+    Route::post('mail/abbestellen/{user}', [\App\Http\Controllers\MailUnsubscribeController::class, 'unsubscribe']);
+});
 Route::get('image/{media_id}', [ImageController::class, 'getImage']);
 Route::get('{uuid}/ical', [ICalController::class, 'createICal'])->middleware('throttle:30,1');
 Route::get('ical/publicEvents', [ICalController::class, 'publicICal']);
@@ -480,6 +486,10 @@ Route::middleware('auth')->group(function () {
         Route::put('/einstellungen/navigation', [\App\Http\Controllers\User\UserNavigationController::class, 'update'])
             ->name('user.navigation.update');
 
+        // Ansicht „Neue Mitteilung“ (neu/klassisch)
+        Route::put('/einstellungen/beitragsansicht', [\App\Http\Controllers\User\UserPostEditorController::class, 'update'])
+            ->name('user.post-editor.update');
+
         // Downloads
         Route::get('/files', [FileController::class, 'index']);
         Route::post('/files', [FileController::class, 'store'])->middleware(['permission:upload files']);
@@ -574,6 +584,7 @@ Route::middleware('auth')->group(function () {
             Route::put('roles', [RolesController::class, 'update']);
             Route::post('roles', [RolesController::class, 'store']);
             Route::post('roles/permission', [RolesController::class, 'storePermission']);
+            Route::delete('roles/{role}', [RolesController::class, 'destroy'])->whereNumber('role');
         });
 
         // Routen zur Rechteverwaltung
@@ -591,10 +602,17 @@ Route::middleware('auth')->group(function () {
                 ->name('settings.custom-theme.update');
             Route::post('settings/custom-theme/reset', [\App\Http\Controllers\Settings\CustomThemeController::class, 'reset'])
                 ->name('settings.custom-theme.reset');
-            Route::get('settings/custom-scripts', [\App\Http\Controllers\Settings\CustomScriptController::class, 'edit'])
-                ->name('settings.custom-scripts.edit');
-            Route::put('settings/custom-scripts', [\App\Http\Controllers\Settings\CustomScriptController::class, 'update'])
-                ->name('settings.custom-scripts.update');
+            Route::controller(\App\Http\Controllers\Settings\CustomScriptController::class)
+                ->prefix('settings/custom-scripts')->name('settings.custom-scripts.')->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::put('app', 'updateApp')->name('app');
+                    Route::get('create', 'create')->name('create');
+                    Route::post('/', 'store')->name('store');
+                    Route::get('{customScript}/edit', 'edit')->name('edit');
+                    Route::put('{customScript}', 'update')->name('update');
+                    Route::patch('{customScript}/toggle', 'toggle')->name('toggle');
+                    Route::delete('{customScript}', 'destroy')->name('destroy');
+                });
             Route::post('settings/pflichtstunden/preview', [SettingsController::class, 'pflichtstundenPreview'])->name('settings.pflichtstunden.preview');
             Route::put('settings/{group}', [SettingsController::class, 'update']);
             Route::post('settings/stundenplan/regenerate-key', [SettingsController::class, 'regenerateStundenplanApiKey']);
@@ -723,7 +741,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/anwesenheit/{child}/abmelden', [\App\Http\Controllers\Anwesenheit\CareController::class, 'abmelden']);
         Route::post('/anwesenheit/{child}/anmelden', [\App\Http\Controllers\Anwesenheit\CareController::class, 'anmelden']);
         Route::post('/anwesenheit/{child}/schickzeit/', [SchickzeitenController::class, 'storeDailyVerwaltung']);
-        Route::get('/anwesenheit/{showAll?}', [\App\Http\Controllers\Anwesenheit\CareController::class, 'index'])->name('anwesenheit.index');
+        Route::get('/anwesenheit/ansicht/{view}', [\App\Http\Controllers\Anwesenheit\CareController::class, 'setDeviceView'])
+            ->whereIn('view', ['simple', 'detailed', 'board', 'standard'])
+            ->name('anwesenheit.view');
+        Route::get('/anwesenheit/{showAll?}',[\App\Http\Controllers\Anwesenheit\CareController::class, 'index'])->name('anwesenheit.index');
         Route::post('child/{child}/notice', [ChildNoticeController::class, 'noticeVerwaltung'])->name('child.notice.verwaltung');
 
         Route::middleware(['can:manage attendance queries'])->group(function () {

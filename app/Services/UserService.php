@@ -182,6 +182,11 @@ class UserService
 
         // Personenbezogene Daten des Users
         DB::table('votes')->where('author_id', $id)->delete();
+        // Namentliche Umfragen: Antworten der Person entfernen und die Zähler anpassen
+        foreach (DB::table('poll_answers')->where('user_id', $id)->pluck('option_id') as $optionId) {
+            DB::table('poll_options')->where('id', $optionId)->where('votes_count', '>', 0)->decrement('votes_count');
+        }
+        DB::table('poll_answers')->where('user_id', $id)->delete();
         DB::table('listen_eintragungen')->where('created_by', $id)->delete();
         DB::table('reinigung')->where('users_id', $id)->delete();
         DB::table('schickzeiten')->where('users_id', $id)->delete();

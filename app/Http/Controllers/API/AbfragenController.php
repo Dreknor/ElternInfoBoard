@@ -115,6 +115,7 @@ class AbfragenController extends Controller implements HasMiddleware
                 'pflicht',
                 'multiple',
                 'max_answers',
+                'min_answers',
             ]);
 
         if (!$rueckmeldung) {

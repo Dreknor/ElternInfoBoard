@@ -25,6 +25,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @include('include.base-path')
     <meta name="robots" content="noindex">
     <meta name="theme-color" content="#1f6feb">
     <link rel="shortcut icon" href="{{ asset('img/app_logo.png') }}" type="image/x-icon">
@@ -40,6 +41,7 @@
         .student-prose a { color: var(--color-primary); text-decoration: underline; }
     </style>
     @stack('css')
+    @include('layouts.elements.custom-scripts', ['position' => 'head'])
 </head>
 <body class="min-h-screen bg-[var(--app-bg)] text-[var(--app-text)] {{ isset($activeTheme) ? $activeTheme->bodyClasses() : '' }}">
 
@@ -110,5 +112,6 @@
     </div>
 </nav>
 @stack('js')
+@include('layouts.elements.custom-scripts', ['position' => 'body'])
 </body>
 </html>

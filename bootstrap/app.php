@@ -42,6 +42,9 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\EnsureUserHasEmail::class,
         ]);
 
+        // Betrieb in einem Unterverzeichnis: Livewire-Script unter dem Installationspfad einbinden
+        $middleware->append(\App\Http\Middleware\ApplyBasePath::class);
+
         // Sicherheits-Header für alle Antworten (Web und API)
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 
@@ -60,6 +63,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Wartungsmodus-Bypass wird vom Online-Updater gesetzt und vor dem
         // Entschlüsseln der Cookies geprüft – daher unverschlüsselt lassen.
         $middleware->encryptCookies(except: ['laravel_maintenance']);
+
+        // One-Click-Abbestellen (RFC 8058): Mailprogramme senden POST ohne CSRF-Token; abgesichert über die Signatur.
+        $middleware->validateCsrfTokens(except: ['mail/abbestellen/*']);
 
         $middleware->alias([
             'mark_passwordless_login' => \App\Http\Middleware\MarkPasswordlessLogin::class,

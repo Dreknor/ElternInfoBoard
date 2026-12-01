@@ -23,8 +23,8 @@ class PollFactory extends Factory
             'author_id' => \App\Model\User::factory(),
             'post_id' => \App\Model\Post::factory(),
             'poll_name' => $this->faker->word(),
-            'ends' => $this->faker->date(),
-            'max_number' => $this->faker->randomNumber(),
+            'ends' => now()->addDays(7)->toDateString(),
+            'max_number' => 1,
         ];
     }
 }

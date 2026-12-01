@@ -7,9 +7,11 @@ use App\Model\Group;
 use App\Model\Post;
 use App\Model\Reinigung;
 use App\Model\Termin;
+use App\Support\ListFilter;
 use App\Repositories\GroupsRepository;
 use App\Services\IndividualRecipients;
 use App\Settings\GeneralSetting;
+use App\Support\PostDateDetector;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
@@ -85,6 +87,7 @@ class TerminController extends Controller implements HasMiddleware
             'hiddenIds' => $hiddenIds,
             'hiddenCount' => $hiddenCount,
             'showHidden' => $showHidden,
+            'filterOptions' => ListFilter::options($user, $termine),
         ]);
     }
 
@@ -228,6 +231,30 @@ class TerminController extends Controller implements HasMiddleware
         ]);
     }
 
+    /**
+     * Gleicher Name, gleicher Beginn und gleiches Ende – und mindestens eine gemeinsame Gruppe
+     * (bzw. beide ohne Gruppen).
+     */
+    private function isDuplicate(string $name, Carbon $start, Carbon $ende, array $groupInput): bool
+    {
+        $normalized = PostDateDetector::normalizeName($name);
+        $groupIds = $this->grousRepository->getGroups($groupInput)->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        return Termin::withoutGlobalScope('date')
+            ->where('start', $start)
+            ->where('ende', $ende)
+            ->with('groups:id')
+            ->get()
+            ->contains(function (Termin $termin) use ($normalized, $groupIds) {
+                if (PostDateDetector::normalizeName((string) $termin->terminname) !== $normalized) {
+                    return false;
+                }
+                $existing = $termin->groups->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+                return ($existing === [] && $groupIds === []) || array_intersect($existing, $groupIds) !== [];
+            });
+    }
+
     public function createFromPost(Post $post)
     {
         if (! Gate::authorize('create', Termin::class)) {
@@ -237,33 +264,30 @@ class TerminController extends Controller implements HasMiddleware
             ]);
         }
 
-        $pattern = '/^(0?[1-9]|[12]\d|3[01]).(0?[1-9]|1[0-2]).([12]\d{3})$/';
+        $found = PostDateDetector::find($post);
 
-        $matches = [];
-        $termin = preg_match($pattern, $post->header, $matches);
-
-        if (! $termin) {
-            $termin = preg_match($pattern, $post->news, $matches);
-        }
-
-        if (! $termin) {
+        if ($found === null) {
             return redirect()->back()->with([
                 'type' => 'danger',
                 'Meldung' => 'Kein Datum im Beitrag gefunden.',
             ]);
         }
 
-        $terminname = $post->header;
-        $terminname = str_replace($matches[0], '', $terminname);
+        $terminname = PostDateDetector::suggestedName($post, $found);
 
-        $start = Carbon::parse($matches[0]);
-        $ende = Carbon::parse($matches[0]);
+        // Gibt es den Termin schon, nicht noch einmal anbieten
+        if (PostDateDetector::existingTermin($terminname, $found['date']) !== null) {
+            return redirect(url('post/'.$post->id))->with([
+                'type' => 'info',
+                'Meldung' => 'Für '.$found['date']->format('d.m.Y').' gibt es den Termin „'.$terminname.'“ bereits.',
+            ]);
+        }
 
         $termin = new Termin([
             'terminname' => $terminname,
-            'start' => $start,
-            'ende' => $ende,
-            'fullDay' => false,
+            'start' => $found['date']->copy()->startOfDay(),
+            'ende' => $found['date']->copy()->setTime(23, 59),
+            'fullDay' => true,
             'public' => false,
         ]);
 
@@ -298,6 +322,14 @@ class TerminController extends Controller implements HasMiddleware
         if ($start->day != $ende->day) {
             $start = $start->startOfDay();
             $ende = $ende->endOfDay();
+        }
+
+        // Doppelt abgeschickte Formulare und bereits vorhandene Termine nicht noch einmal anlegen
+        if ($this->isDuplicate((string) $request->terminname, $start, $ende, (array) $request->input('gruppen', []))) {
+            return redirect()->back()->with([
+                'type' => 'info',
+                'Meldung' => 'Diesen Termin gibt es bereits – er wurde nicht noch einmal angelegt.',
+            ]);
         }
 
         try {

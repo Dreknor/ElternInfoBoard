@@ -12,10 +12,16 @@ class Poll_Answers extends Model
 
     protected $table = 'poll_answers';
 
-    protected $fillable = ['poll_id', 'option_id'];
+    /** Einzelne Antworten gibt es nur bei namentlichen Umfragen (mit user_id). */
+    protected $fillable = ['poll_id', 'question_id', 'option_id', 'user_id'];
 
     public function option(): BelongsTo
     {
         return $this->belongsTo(Poll_Option::class, 'option_id');
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

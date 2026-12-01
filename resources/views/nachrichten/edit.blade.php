@@ -192,7 +192,7 @@
                                             <div class="row">
                                                 <div class="col-12">
                                                     <div class="form-group">
-                                                        <label>Dringende Nachricht (wird direkt versendet)</label>
+                                                        <label>Dringende Nachricht (wird sofort veröffentlicht und per E-Mail versendet)</label>
                                                         <select class="custom-select" name="urgent">
                                                             <option value="1">Ja</option>
                                                             <option value="" selected>nein</option>
@@ -437,7 +437,7 @@
                 </div>
             @else
                 @if(!is_null($post->poll) )
-                    @if($post->poll->author_id == auth()->id() and $post->poll->answers->count() == 0)
+                    @if($post->poll->author_id == auth()->id() or auth()->user()->can('edit posts'))
                         @include('nachrichten.editPoll')
                     @else
                         <div class="card">
@@ -448,7 +448,7 @@
                             </div>
                             <div class="card-body">
                                 <p>
-                                    Berechtigung fehlt oder es wurden bereits Stimmen abgegeben.
+                                    Nur die Autorin bzw. der Autor der Umfrage kann sie ändern.
                                 </p>
                             </div>
                         </div>

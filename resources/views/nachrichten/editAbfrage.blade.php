@@ -44,9 +44,15 @@
 
                             <div class="col-6">
                                 <div class="form-group">
-                                    <label>max. Antwortmöglichkeiten (0 für unbegrenzt)</label>
+                                    <label>Auswahl-Antworten: höchstens (0 = unbegrenzt)</label>
                                     <input type="number" min="0" class="form-control border-input" name="max_number"
                                            value="{{old('max_number', $rueckmeldung->max_answers)}}" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Auswahl-Antworten: mindestens (0 = keine Vorgabe)</label>
+                                    <input type="number" min="0" class="form-control border-input" name="min_number"
+                                           value="{{old('min_number', $rueckmeldung->min_answers ?? 0)}}">
+                                    <small class="form-text text-muted">Z. B. 1 = Eltern müssen eine Antwort ankreuzen. Gilt nur für Antworten vom Typ „Auswahl“.</small>
                                 </div>
                             </div>
                             <div class="col-6">
@@ -101,7 +107,7 @@
                                             </label>
                                         </div>
                                         <div class="col-md-2">
-                                            <label class="w-100">Pflicht?
+                                            <label class="w-100">Pflicht? (nur Texteingabe)
                                                 <select class="custom-select w-100" name="required[]">
                                                     <option value="0">Nein</option>
                                                     <option value="1" @if($option->required == 1) selected @endif>JA
@@ -191,7 +197,7 @@
                 '</label>' +
                 '</div>' +
                 '<div class="col-md-2">' +
-                '<label class="w-100">Pflicht?' +
+                '<label class="w-100">Pflicht? (nur Texteingabe)' +
                 '<select class="custom-select w-100" name="required[]">' +
                 '<option value="0">Nein</option>' +
                 '<option value="1">JA</option>' +
