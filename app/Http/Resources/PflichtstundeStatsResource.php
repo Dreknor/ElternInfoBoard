@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Settings\PflichtstundenSetting;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -22,6 +23,10 @@ class PflichtstundeStatsResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $settings = app(PflichtstundenSetting::class);
+        $showRanking = (bool) $settings->gamification_show_ranking;
+        $showComparison = (bool) $settings->gamification_show_comparison;
+
         return [
             'progress' => [
                 'percent' => $this->resource['your_progress'],
@@ -37,11 +42,13 @@ class PflichtstundeStatsResource extends JsonResource
                 'mode' => $this->resource['rule_mode'] ?? 'standard',
                 'is_completed' => $this->resource['your_progress'] >= 100,
             ],
+            // Platz und Vergleich mit anderen Familien nur, wenn die Schule sie freigibt (wie im Web) –
+            // sonst null, damit App und MCP keine Daten über andere Familien bekommen.
             'ranking' => [
-                'your_rank' => $this->resource['your_rank'],
-                'total_families' => $this->resource['total_parents'],
-                'avg_progress' => $this->resource['avg_progress'],
-                'better_than_average' => $this->resource['your_progress'] > $this->resource['avg_progress'],
+                'your_rank' => $showRanking ? $this->resource['your_rank'] : null,
+                'total_families' => $showRanking ? $this->resource['total_parents'] : null,
+                'avg_progress' => $showComparison ? $this->resource['avg_progress'] : null,
+                'better_than_average' => $showComparison ? $this->resource['your_progress'] > $this->resource['avg_progress'] : null,
             ],
             'payment' => [
                 'remaining_payment' => $this->resource['remaining_payment'],

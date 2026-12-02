@@ -13,7 +13,7 @@ class VertretungsplanWeek extends Model
     protected function casts(): array
     {
         return [
-            'week' => 'date',
+            'week' => 'date:Y-m-d',
         ];
     }
 }

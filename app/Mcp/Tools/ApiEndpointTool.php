@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
+use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
@@ -66,21 +67,34 @@ class ApiEndpointTool extends Tool
         return $properties;
     }
 
-    public function handle(Request $request, ReadOnlyApiGateway $gateway): Response
+    /**
+     * Einheitliche Hülle aller Antworten: `data` enthält die Nutzdaten, daneben stehen ggf. `meta`
+     * (Pagination), `settings` o. Ä. – unabhängig vom Aufbau der zugrunde liegenden API-Route.
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return [
+            'data' => $schema->union(['object', 'array'])
+                ->description('Nutzdaten der Antwort (Objekt oder Liste).')
+                ->required(),
+        ];
+    }
+
+    public function handle(Request $request, ReadOnlyApiGateway $gateway): Response|ResponseFactory
     {
         $user = $request->user('sanctum') ?? $request->user();
         if (! $user) {
-            return Response::error('Nicht angemeldet.');
+            return Response::error('Fehler 401: Nicht angemeldet.');
         }
 
         $arguments = $request->all();
         if ($unknown = array_diff(array_keys($arguments), array_keys($this->params))) {
-            return Response::error('Unbekannte Parameter: '.implode(', ', $unknown));
+            return Response::error('Fehler 422: Unbekannte Parameter: '.implode(', ', $unknown));
         }
 
         $validator = Validator::make($arguments, $this->rules());
         if ($validator->fails()) {
-            return Response::error($validator->errors()->first());
+            return Response::error('Fehler 422: '.$validator->errors()->first());
         }
 
         $uri = $this->path;
@@ -118,7 +132,42 @@ class ApiEndpointTool extends Tool
             return Response::error("Fehler {$result['status']}: {$message}");
         }
 
-        $body = $result['body'];
+        $decoded = json_decode($result['body'], true);
+        if (! is_array($decoded)) {
+            return $this->text($result['body']);
+        }
+
+        $normalized = self::normalize($decoded);
+        $json = json_encode($normalized, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        // Zu große Antworten nur gekürzt als Text – gekürztes JSON wäre kein gültiger structuredContent.
+        return mb_strlen((string) $json) > self::MAX_CHARS ? $this->text((string) $json) : Response::structured($normalized);
+    }
+
+    /**
+     * Bringt die unterschiedlichen Antwortformen der API (`{success, data}`, `{data}`, `{losung}`,
+     * Felder direkt auf oberster Ebene, reine Listen) auf `{data, …}`.
+     *
+     * @param  array<mixed>  $body
+     * @return array<string, mixed>
+     */
+    public static function normalize(array $body): array
+    {
+        if (array_is_list($body) || ! array_key_exists('data', $body)) {
+            return ['data' => $body];
+        }
+
+        unset($body['success']);
+        $body['data'] ??= [];
+        if (! is_array($body['data'])) {
+            $body['data'] = ['value' => $body['data']];
+        }
+
+        return $body;
+    }
+
+    private function text(string $body): Response
+    {
         if (mb_strlen($body) > self::MAX_CHARS) {
             $body = mb_substr($body, 0, self::MAX_CHARS)."\n[Antwort gekürzt – bitte mit Filtern oder Pagination eingrenzen.]";
         }

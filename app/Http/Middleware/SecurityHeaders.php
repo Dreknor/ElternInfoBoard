@@ -17,6 +17,12 @@ class SecurityHeaders
     {
         $response = $next($request);
 
+        // PHP-Version nicht verraten (expose_php); greift für Antworten aus diesem Prozess.
+        if (! headers_sent()) {
+            header_remove('X-Powered-By');
+        }
+        $response->headers->remove('X-Powered-By');
+
         $headers = [
             // Browser dürfen den Content-Type nicht „erraten“ (verhindert Skriptausführung in Uploads)
             'X-Content-Type-Options' => 'nosniff',

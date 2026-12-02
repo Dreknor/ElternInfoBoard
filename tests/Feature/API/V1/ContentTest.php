@@ -203,4 +203,22 @@ class ContentTest extends AppApiTestCase
             ->assertJsonPath('data.care_active', true)
             ->assertJsonPath('data.children.0.today.check_in.checked_in', true);
     }
+
+    /** @test */
+    public function todos_only_contain_posts_addressed_to_the_family_even_with_view_all(): void
+    {
+        $own = $this->group();
+        $user = $this->parentIn($own);
+        \Spatie\Permission\Models\Permission::findOrCreate('view all', 'web');
+        $user->givePermissionTo('view all');
+        $ownPost = $this->postIn($own);
+        $foreignPost = $this->postIn($this->group('Klasse 3b'));
+        $this->rueckmeldung($ownPost->id);
+        $this->rueckmeldung($foreignPost->id);
+        Sanctum::actingAs($user, ['*']);
+
+        $ids = collect(app(\App\Services\App\TodoService::class)->forUser($user))->pluck('target.id')->all();
+
+        $this->assertSame([$ownPost->id], $ids);
+    }
 }

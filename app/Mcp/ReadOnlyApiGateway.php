@@ -30,7 +30,10 @@ class ReadOnlyApiGateway
      */
     public function get(Authenticatable $user, string $uri, array $query = []): array
     {
-        $request = Request::create('/'.ltrim($uri, '/'), 'GET', $query, server: ['HTTP_ACCEPT' => 'application/json']);
+        // Schema und Host der MCP-Anfrage übernehmen: Ohne sie erzeugt `url()` in den Antworten
+        // Links auf http://localhost (Datei-, Vorschau- und Thumbnail-URLs).
+        $base = app('request')->getSchemeAndHttpHost() ?: rtrim((string) config('app.url'), '/');
+        $request = Request::create($base.'/'.ltrim($uri, '/'), 'GET', $query, server: ['HTTP_ACCEPT' => 'application/json']);
 
         $this->assertReadOnlyApiRoute($request);
         // Routen mit Seiteneffekten beim Lesen (z. B. Gelesen-Markierung) überspringen diese bei diesem Attribut.

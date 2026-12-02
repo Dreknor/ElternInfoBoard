@@ -4,6 +4,9 @@ return [
 
     'timezone' => 'Europe/Berlin',
 
+    // Deutsch als Standard: Validierungsmeldungen gehen auch an App und MCP-Server.
+    'locale' => env('APP_LOCALE', 'de'),
+
     'aliases' => \Illuminate\Support\Facades\Facade::defaultAliases()->merge([
         'Excel' => Maatwebsite\Excel\Facades\Excel::class,
         'PDF' => Barryvdh\DomPDF\Facade::class,

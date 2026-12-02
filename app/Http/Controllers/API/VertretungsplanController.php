@@ -95,11 +95,11 @@ class VertretungsplanController extends Controller implements HasMiddleware
             // Überlappung mit der Woche (B-44) – mehrtägige Abwesenheiten fehlten sonst.
             ->whereDate('start_date', '<=', Carbon::now()->endOfWeek())
             ->whereDate('end_date', '>=', Carbon::now()->startOfWeek())
+            // Ohne Abwesenheitsgrund – personenbezogen, gehört nicht in die App.
             ->get([
                 'name',
                 'start_date',
                 'end_date',
-                'reason',
             ]);
 
         return response()->json([

@@ -94,7 +94,8 @@ class FamilyWeeklyService
                 'date'         => $date,
                 'is_holiday'   => ! is_null($holiday),
                 'holiday_name' => $holiday?->name,
-                'stundenplan'  => $this->getStundenplanForDay($stundenplanData, $klasseKurzform, $dayOfWeek),
+                // In den Ferien kein Unterricht – sonst zeigen Clients, die is_holiday nicht auswerten, den Regelplan.
+                'stundenplan'  => $holiday ? [] : $this->getStundenplanForDay($stundenplanData, $klasseKurzform, $dayOfWeek),
                 'vertretungen' => $this->getVertretungenForDay($klasseKurzform, $date),
                 'gtas'         => $this->getGTAsForDay($child, $dayOfWeek, $date),
                 'schickzeiten' => $this->getSchickzeitenForDay($child, $date),

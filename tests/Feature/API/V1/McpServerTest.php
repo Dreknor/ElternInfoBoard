@@ -122,6 +122,29 @@ class McpServerTest extends AppApiTestCase
     }
 
     /** @test */
+    public function vertretungsplan_omits_absence_reasons(): void
+    {
+        $user = $this->parentIn($this->group());
+        \Spatie\Permission\Models\Permission::findOrCreate('view vertretungsplan', 'web');
+        \Spatie\Permission\Models\Permission::findOrCreate('view vertretungsplan all', 'web');
+        $user->givePermissionTo('view vertretungsplan');
+        \App\Model\VertretungsplanAbsence::create(['absence_id' => 1, 'name' => 'Frau X', 'start_date' => today(), 'end_date' => today(), 'reason' => 'Krank']);
+        Sanctum::actingAs($user, ['*']);
+
+        $result = $this->tool('get_vertretungsplan')->assertOk()->json('result');
+
+        $this->assertFalse($result['isError'] ?? false);
+        $absences = json_decode($result['content'][0]['text'], true)['data']['absences'];
+        $this->assertSame('Frau X', $absences[0]['name']);
+        $this->assertArrayNotHasKey('reason', $absences[0]);
+        $this->assertStringNotContainsString('Krank', $result['content'][0]['text']);
+
+        // Auch die App bekommt den Grund nicht.
+        $this->assertArrayNotHasKey('reason', $this->getJson('/api/v1/vertretungsplan')->assertOk()->json('data.absences.0'));
+        $this->assertArrayNotHasKey('reason', $this->getJson('/api/vertretungsplan')->assertOk()->json('absences.0'));
+    }
+
+    /** @test */
     public function messenger_messages_are_readable_without_marking_them_as_read(): void
     {
         $group = $this->group();
@@ -162,5 +185,89 @@ class McpServerTest extends AppApiTestCase
 
         $this->assertFalse($result['isError'] ?? false);
         $this->assertStringContainsString('Plan.pdf', $result['content'][0]['text']);
+    }
+
+    /** @test */
+    public function responses_carry_structured_content_in_a_uniform_envelope(): void
+    {
+        Sanctum::actingAs($this->parentIn($this->group()), ['*']);
+
+        $tool = collect($this->rpc('tools/list')->json('result.tools'))->firstWhere('name', 'get_profile');
+        $this->assertSame(['data'], $tool['outputSchema']['required']);
+
+        $result = $this->tool('get_profile')->assertOk()->json('result');
+        $this->assertArrayHasKey('data', $result['structuredContent']);
+        $this->assertSame($result['structuredContent'], json_decode($result['content'][0]['text'], true));
+
+        $this->assertSame(['data' => ['losung' => 'x']], \App\Mcp\Tools\ApiEndpointTool::normalize(['losung' => 'x']));
+        $this->assertSame(['data' => [1, 2]], \App\Mcp\Tools\ApiEndpointTool::normalize([1, 2]));
+        $this->assertSame(['data' => ['a' => 1], 'count' => 1], \App\Mcp\Tools\ApiEndpointTool::normalize(['success' => true, 'data' => ['a' => 1], 'count' => 1]));
+    }
+
+    /** @test */
+    public function all_tools_are_listed_on_one_page(): void
+    {
+        Sanctum::actingAs($this->parentIn($this->group()), ['*']);
+
+        $result = $this->rpc('tools/list')->assertOk()->json('result');
+
+        $this->assertCount(count(ToolCatalog::tools()), $result['tools']);
+        $this->assertArrayNotHasKey('nextCursor', $result);
+    }
+
+    /** @test */
+    public function links_use_the_host_of_the_mcp_request(): void
+    {
+        $group = $this->group();
+        $user = $this->parentIn($group);
+        $post = $this->postIn($group);
+        $post->addMediaFromString('inhalt')->usingFileName('Plan.pdf')->toMediaCollection('files');
+        Sanctum::actingAs($user, ['*']);
+
+        $text = $this->postJson('https://eltern.example.org/api/v1/mcp', [
+            'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call',
+            'params' => ['name' => 'get_post', 'arguments' => ['post' => $post->id]],
+        ], ['Accept' => 'application/json, text/event-stream'])->assertOk()->json('result.content.0.text');
+
+        $this->assertStringContainsString('https:\/\/eltern.example.org\/', json_encode(json_decode($text, true), JSON_UNESCAPED_UNICODE));
+        $this->assertStringNotContainsString('localhost', $text);
+    }
+
+    /** @test */
+    public function mcp_endpoint_sends_no_cors_headers(): void
+    {
+        Sanctum::actingAs($this->parentIn($this->group()), ['*']);
+
+        $response = $this->withHeader('Origin', 'https://evil.example')->rpc('tools/list')->assertOk();
+
+        $this->assertFalse($response->headers->has('Access-Control-Allow-Origin'));
+        $this->assertFalse($response->headers->has('X-Powered-By'));
+    }
+
+    /** @test */
+    public function rate_limit_answers_with_a_json_rpc_error(): void
+    {
+        $request = \Illuminate\Http\Request::create('/api/v1/mcp', 'POST', server: ['CONTENT_TYPE' => 'application/json'], content: json_encode(['jsonrpc' => '2.0', 'id' => 7, 'method' => 'tools/list']));
+        $limited = new \Illuminate\Http\JsonResponse(['message' => 'Too Many Attempts.'], 429, ['Retry-After' => 42]);
+
+        $response = (new \App\Http\Middleware\McpRateLimitResponse)->handle($request, fn () => $limited);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('42', $response->headers->get('Retry-After'));
+        $body = json_decode($response->getContent(), true);
+        $this->assertSame(7, $body['id']);
+        $this->assertSame(\App\Http\Middleware\McpRateLimitResponse::CODE, $body['error']['code']);
+        $this->assertSame(42, $body['error']['data']['retry_after']);
+    }
+
+    /** @test */
+    public function validation_errors_are_german_and_prefixed(): void
+    {
+        Sanctum::actingAs($this->parentIn($this->group()), ['*']);
+
+        $result = $this->tool('list_termine', ['from' => 'gestern'])->json('result');
+
+        $this->assertTrue($result['isError']);
+        $this->assertSame('Fehler 422: Das Format von Startdatum ist ungültig.', $result['content'][0]['text']);
     }
 }

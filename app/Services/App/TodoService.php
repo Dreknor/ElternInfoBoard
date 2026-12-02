@@ -8,6 +8,7 @@ use App\Services\Rueckmeldungen\RueckmeldungStatusService;
 use App\Http\Resources\V1\ChildResource;
 use App\Model\ChildCheckIn;
 use App\Model\InquiryAssignment;
+use App\Model\Post;
 use App\Services\Elternabfragen\InquiryAccess;
 use App\Model\User;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,13 @@ class TodoService
 
         $posts = PostQuery::current($user)
             ->with('rueckmeldung')
+            // Aufgaben nur für Beiträge, die an die Familie gerichtet sind – „view all“ macht fremde
+            // Beiträge sichtbar, aber nicht zur eigenen Pflicht (Rückmeldung der 3b bei einer 1a-Familie).
+            ->where(function ($q) use ($family) {
+                foreach ($family as $memberId) {
+                    $q->orWhere(fn ($q) => Post::constrainToRecipient($q, (int) $memberId));
+                }
+            })
             ->where(function ($q) {
                 $q->where('read_receipt', true)->orWhereHas('rueckmeldung', fn ($r) => $r->where('pflicht', true));
             })

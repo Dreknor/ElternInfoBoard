@@ -30,10 +30,10 @@ class ToolCatalog
 
         return [
             new ApiEndpointTool('get_profile', 'Eigenes Profil des angemeldeten Elternteils.', 'api/v1/me'),
-            new ApiEndpointTool('get_family', 'Familie: verknüpfte Erziehungsberechtigte und Kinder.', 'api/family'),
-            new ApiEndpointTool('list_children', 'Eigene Kinder mit Klasse und Gruppe.', 'api/parent/children'),
+            new ApiEndpointTool('get_family', 'Familie: verknüpfte Konten (members) und Kinder. Personen ohne eigenes Konto bzw. nur mit Informationsrecht (z. B. Großeltern) stehen nicht unter members, sondern nur bei den Kindern unter guardians (list_children).', 'api/family'),
+            new ApiEndpointTool('list_children', 'Eigene Kinder mit Klasse, Gruppe und allen Bezugspersonen (guardians, inkl. Personen nur mit Informationsrecht).', 'api/parent/children'),
             new ApiEndpointTool('get_dashboard', 'Startseite: offene Aufgaben, Kinder heute, nächste Termine, neueste Beiträge, Losung, Erkrankungen.', 'api/v1/parent/dashboard'),
-            new ApiEndpointTool('get_open_todos', 'Offene Aufgaben (Lesebestätigungen, Rückmeldungen, Abfragen).', 'api/v1/parent/todo'),
+            new ApiEndpointTool('get_open_todos', 'Offene Aufgaben. target.type zeigt das passende Werkzeug: post → get_post, inquiry → get_elternabfrage, child (Anwesenheit) → list_attendance_queries.', 'api/v1/parent/todo'),
             new ApiEndpointTool('list_notifications', 'Benachrichtigungen des Nutzers (neueste zuerst, Cursor-Pagination).', 'api/v1/notifications', [
                 'unread' => ['type' => 'boolean', 'description' => 'Nur ungelesene.'],
                 'cursor' => ['type' => 'string', 'description' => '`meta.next_cursor` der vorherigen Antwort.'],
@@ -53,7 +53,7 @@ class ToolCatalog
                 'post' => $id('Beitrag'),
                 'cursor' => ['type' => 'string', 'description' => '`meta.next_cursor` der vorherigen Antwort.'],
             ]),
-            new ApiEndpointTool('list_termine', 'Termine im Zeitraum (Standard: heute bis +6 Monate, max. ein Jahr).', 'api/v1/termine', [
+            new ApiEndpointTool('list_termine', 'Termine im Zeitraum (Standard: heute bis +6 Monate, max. ein Jahr). meta.ical_url ist der persönliche Kalender-Feed; null, solange das Kalender-Abo in den Einstellungen nicht freigegeben ist.', 'api/v1/termine', [
                 'from' => ['type' => 'string', 'description' => 'Startdatum YYYY-MM-DD.', 'pattern' => '/^\d{4}-\d{2}-\d{2}$/'],
                 'to' => ['type' => 'string', 'description' => 'Enddatum YYYY-MM-DD.', 'pattern' => '/^\d{4}-\d{2}-\d{2}$/'],
             ]),
@@ -64,6 +64,14 @@ class ToolCatalog
                 'week' => ['type' => 'string', 'description' => 'ISO-Woche YYYY-Www, z. B. 2026-W40 (Standard: aktuelle Woche).', 'pattern' => '/^\d{4}-W\d{1,2}$/'],
             ]),
             new ApiEndpointTool('get_vertretungsplan', 'Vertretungsplan der eigenen Klassen.', 'api/v1/vertretungsplan'),
+            new ApiEndpointTool('list_elternabfragen', 'Elternabfragen der eigenen Kinder mit Status und Frist (nur wenn das Modul aktiv ist).', 'api/v1/elternabfragen'),
+            new ApiEndpointTool('get_elternabfrage', 'Eine Elternabfrage mit Fragen, eigener Antwort bzw. Entwurf und Status. ID = target.id aus get_open_todos (Typ inquiry).', 'api/v1/elternabfragen/{assignment}', [
+                'assignment' => $id('Elternabfrage-Zuordnung (aus list_elternabfragen oder get_open_todos)'),
+            ]),
+            new ApiEndpointTool('list_attendance_queries', 'Offene Anwesenheitsabfragen der Betreuung (an welchen Tagen das Kind da ist), je Kind.', 'api/parent/attendance-queries', [
+                'child_id' => $childFilter,
+                'include_answered' => ['type' => 'boolean', 'description' => 'Auch bereits beantwortete Tage.'],
+            ]),
             new ApiEndpointTool('list_ags', 'Arbeitsgemeinschaften, für die die eigenen Kinder in Frage kommen.', 'api/v1/parent/ags'),
             new ApiEndpointTool('get_reinigung', 'Reinigungsplan der Familie (nur wenn das Modul aktiv ist).', 'api/v1/parent/reinigung'),
             new ApiEndpointTool('list_krankmeldungen', 'Aktuelle Krankmeldungen der eigenen Kinder.', 'api/parent/krankmeldungen'),

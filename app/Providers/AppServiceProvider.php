@@ -267,7 +267,8 @@ class AppServiceProvider extends ServiceProvider
 
         // MCP-Server (Chatbot): eigenes Kontingent je Nutzer, damit ein Bot nicht unbegrenzt abfragt.
         RateLimiter::for('mcp', function (Request $request) {
-            return Limit::perMinute(60)->by('mcp:'.($request->user()?->id ?: $request->ip()));
+            // 120/min: Ein Client, der einmal alle Werkzeuge aufruft (gut 30 plus tools/list), soll nicht ins Limit laufen.
+            return Limit::perMinute(120)->by('mcp:'.($request->user()?->id ?: $request->ip()));
         });
 
         // Dediziertes, strenges Rate-Limit für externe API-Key-Endpunkte (Vertretungsplan, Stundenplan).

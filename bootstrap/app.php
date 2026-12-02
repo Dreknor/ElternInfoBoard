@@ -47,6 +47,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Sicherheits-Header für alle Antworten (Web und API)
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        // Vor HandleCors, damit dessen Header für /api/v1/mcp wieder entfernt werden.
+        $middleware->prepend(\App\Http\Middleware\StripMcpCors::class);
 
         $middleware->throttleApi();
 

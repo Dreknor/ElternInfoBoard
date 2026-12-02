@@ -296,7 +296,8 @@ class ParentController extends ApiController
             'absences' => VertretungsplanAbsence::query()
                 ->whereDate('start_date', '<=', today()->endOfWeek())
                 ->whereDate('end_date', '>=', today()->startOfWeek())
-                ->get(['name', 'start_date', 'end_date', 'reason']),
+                // Ohne Abwesenheitsgrund – personenbezogen, gehört nicht in App oder MCP.
+                ->get(['name', 'start_date', 'end_date']),
         ]]);
     }
 }

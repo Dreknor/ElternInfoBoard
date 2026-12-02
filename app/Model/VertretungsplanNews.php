@@ -15,8 +15,8 @@ class VertretungsplanNews extends Model
     protected function casts(): array
     {
         return [
-            'start' => 'date',
-            'end' => 'date',
+            'start' => 'date:Y-m-d',
+            'end' => 'date:Y-m-d',
         ];
     }
 

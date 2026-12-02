@@ -18,6 +18,11 @@ class ElternServer extends Server
 
     protected array $prompts = [];
 
+    /** Alle Werkzeuge auf einer Seite – einfache Clients folgen `nextCursor` nicht und sähen sonst nur die ersten 15. */
+    public int $defaultPaginationLength = 50;
+
+    public int $maxPaginationLength = 50;
+
     public function __construct(Transport $transport)
     {
         parent::__construct($transport);
