@@ -179,10 +179,11 @@ trait SeedsFamilieUndCare
     {
         // Hortkinder (wie in createChildren) mit üblicher Abholzeit je Wochentag
         $hortKinder = [
-            'lena_mueller' => [1 => '13:30', 2 => '13:30', 3 => '15:00', 4 => '13:30', 5 => '12:15'],
+            // freitags nach der AG „Natur und Umwelt“ (13:00–14:00), wie die Schickzeiten
+            'lena_mueller' => [1 => '13:30', 2 => '13:30', 3 => '15:00', 4 => '13:30', 5 => '14:15'],
             'emma_fischer' => [1 => '15:30', 2 => '15:30', 3 => '15:30', 4 => '15:30', 5 => '14:00'],
-            'marie_koch' => [1 => '14:30', 2 => '16:00', 3 => '14:30', 4 => '16:00', 5 => '13:00'],
-            'tim_bauer' => [1 => '15:00', 2 => '15:00', 3 => '12:15', 4 => '15:00', 5 => '12:15'],
+            'marie_koch' => [1 => '14:30', 2 => '16:00', 3 => '14:30', 4 => '16:00', 5 => '14:15'],
+            'tim_bauer' => [1 => '15:00', 2 => '15:00', 3 => '12:15', 4 => '15:00', 5 => '14:15'],
         ];
 
         $schoolDays = $this->demoPastSchoolDays(10);

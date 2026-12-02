@@ -37,15 +37,18 @@ trait SeedsMessenger
         $chat1a = $this->demoGroupConversation('klasse_1a', $admin, now()->subDays(21));
         if ($chat1a && ! $chat1a->messages()->withTrashed()->exists()) {
             $d = now()->startOfDay();
+            // Termine wie im Kalender (Demo\SeedsKalender): Zoo-Ausflug und Fototermin der 1a
+            $zoo = $this->demoWochentag($this->demoDate('zoo'));
+            $foto = $this->demoWann($this->demoDate('fototermin'));
             $m1 = $this->demoMessage($chat1a, $u['lehrer2'], 'Liebe Eltern der 1a, hier können Sie sich untereinander austauschen. Bitte denken Sie an einen freundlichen Umgangston. Für Fragen an mich nutzen Sie gern auch eine Direktnachricht.', $d->copy()->subDays(4)->setTime(16, 5));
-            $this->demoMessage($chat1a, $u['mueller'], 'Danke, Herr Berger! Eine Frage an alle: Weiß jemand, ob die Kinder für den Wandertag am Freitag Gummistiefel brauchen?', $d->copy()->subDays(4)->setTime(19, 42));
-            $this->demoMessage($chat1a, $u['bauer'], 'Laut Elternbrief festes Schuhwerk – bei dem Wetter würde ich aber Gummistiefel einpacken.', $d->copy()->subDays(4)->setTime(20, 3));
+            $this->demoMessage($chat1a, $u['mueller'], 'Danke, Herr Berger! Eine Frage an alle: Weiß jemand, ob die Kinder für den Zoo-Ausflug am '.$zoo.' Gummistiefel brauchen?', $d->copy()->subDays(4)->setTime(19, 42));
+            $this->demoMessage($chat1a, $u['bauer'], 'Ich glaube, festes Schuhwerk reicht – bei dem Wetter würde ich aber Gummistiefel einpacken.', $d->copy()->subDays(4)->setTime(20, 3));
             $this->demoMessage($chat1a, $u['lehrer2'], 'Gummistiefel sind eine gute Idee. Bitte auch Regenjacke und ein Getränk mitgeben.', $d->copy()->subDays(3)->setTime(7, 31), $m1);
             $this->demoMessage($chat1a, $u['bauer'], 'Falls jemand für die Fahrgemeinschaft fragen möchte: Die Handynummer von Frau Weiß aus der 1b ist 0176 00000000.', $d->copy()->subDays(3)->setTime(18, 15));
             $this->demoMessage($chat1a, $u['mueller'], 'Hat jemand zufällig eine blaue Brotdose mit Dinosauriern eingesteckt? Lena vermisst ihre seit gestern.', $d->copy()->subDays(2)->setTime(13, 20));
-            $this->demoMessage($chat1a, $u['bauer'], 'Manche Eltern hier sollten sich echt mal an die eigene Nase fassen, statt ständig über die Hausaufgaben zu meckern.', $d->copy()->subDays(1)->setTime(21, 47));
-            $this->demoMessage($chat1a, $u['lehrer2'], 'Erinnerung: Morgen ist Fototermin. Bitte die Kinder bis 8:00 Uhr in die Schule bringen.', now()->subHours(3));
-            $this->demoMessage($chat1a, $u['bauer'], 'Die Brotdose lag bei uns im Ranzen – Tim bringt sie morgen mit!', now()->subHour());
+            $this->demoMessage($chat1a, $u['bauer'], 'Ich finde, die Diskussion über die Hausaufgaben wird hier im Chat langsam etwas hitzig. Können wir das bitte beim Elternabend direkt mit Herrn Berger besprechen?', $d->copy()->subDays(1)->setTime(21, 47));
+            $this->demoMessage($chat1a, $u['lehrer2'], 'Erinnerung: '.ucfirst($foto).' ist Fototermin. Bitte die Kinder pünktlich zum Unterrichtsbeginn um 7:45 Uhr in die Schule bringen.', now()->subHours(3));
+            $this->demoMessage($chat1a, $u['bauer'], 'Die Brotdose lag bei uns im Ranzen – Tim bringt sie '.$foto.' mit!', now()->subHour());
 
             // Alle haben gelesen – außer Familie Müller (letzte drei Nachrichten ungelesen)
             DB::table('conversation_user')->where('conversation_id', $chat1a->id)->update(['last_read_at' => now()]);
@@ -57,12 +60,14 @@ trait SeedsMessenger
         $chatEr = $this->demoGroupConversation('elternrat_gruppe', $admin, now()->subDays(30));
         if ($chatEr && ! $chatEr->messages()->withTrashed()->exists()) {
             $d = now()->startOfDay();
-            $this->demoMessage($chatEr, $u['elternrat'], 'Hallo zusammen, die nächste Elternratssitzung ist am Donnerstag um 19:30 Uhr im Raum 104. Themen bitte bis Mittwoch hier sammeln.', $d->copy()->subDays(5)->setTime(9, 15));
+            // Gleicher Tag/Ort wie Termin und Elternrat-Event „Elternratssitzung“
+            $sitzung = $this->demoDate('elternrat');
+            $this->demoMessage($chatEr, $u['elternrat'], 'Hallo zusammen, die nächste Elternratssitzung ist am '.$this->demoWochentag($sitzung).' um 19:30 Uhr im Lehrerzimmer. Themen bitte bis zum Vortag hier sammeln.', $d->copy()->subDays(5)->setTime(9, 15));
             $this->demoMessage($chatEr, $u['fischer'], 'Ich würde gern über die Ganztagsangebote im zweiten Halbjahr sprechen.', $d->copy()->subDays(5)->setTime(12, 40));
-            $this->demoMessage($chatEr, $u['mueller'], 'Von mir: Stand Schulhofgestaltung und die Helferliste fürs Herbstfest.', $d->copy()->subDays(4)->setTime(18, 5));
+            $this->demoMessage($chatEr, $u['mueller'], 'Von mir: Stand Schulhofgestaltung und die Helferliste fürs Sommerfest.', $d->copy()->subDays(4)->setTime(18, 5));
             $this->demoMessage($chatEr, $u['elternrat'], 'Danke! Ich nehme beides auf. Kann jemand das Protokoll übernehmen?', $d->copy()->subDays(4)->setTime(20, 30));
             $this->demoMessage($chatEr, $u['fischer'], 'Ich übernehme das Protokoll.', $d->copy()->subDays(3)->setTime(7, 55));
-            $this->demoMessage($chatEr, $u['elternrat'], 'Die Tagesordnung ist fertig und hängt im Elternrat-Bereich. Bis Donnerstag!', $d->copy()->subDays(1)->setTime(17, 20));
+            $this->demoMessage($chatEr, $u['elternrat'], 'Die Tagesordnung ist fertig und hängt im Elternrat-Bereich. Bis '.$this->demoWochentag($sitzung, 'l').'!', $d->copy()->subDays(1)->setTime(17, 20));
 
             DB::table('conversation_user')->where('conversation_id', $chatEr->id)->update(['last_read_at' => now()]);
             $this->demoMarkRead($chatEr, $u['fischer'], $d->copy()->subDays(3)->setTime(8, 0));
@@ -73,8 +78,8 @@ trait SeedsMessenger
         if ($dm1 && ! $dm1->messages()->withTrashed()->exists()) {
             $d = now()->startOfDay();
             $this->demoMessage($dm1, $u['mueller'], 'Guten Tag Herr Berger, Lena hat erzählt, dass sie im Lesen gerade etwas Mühe hat. Können wir zu Hause etwas unterstützen?', $d->copy()->subDays(2)->setTime(19, 10));
-            $this->demoMessage($dm1, $u['lehrer2'], 'Guten Abend Frau Müller, danke für Ihre Nachricht. Lena macht gute Fortschritte. Zehn Minuten gemeinsames Lesen am Tag helfen sehr – ich gebe ihr ein Leseheft mit.', $d->copy()->subDays(1)->setTime(15, 25));
-            $this->demoMessage($dm1, $u['lehrer2'], 'Gern können wir uns auch beim Elterngespräch in zwei Wochen dazu austauschen.', $d->copy()->subDays(1)->setTime(15, 27));
+            $this->demoMessage($dm1, $u['lehrer2'], 'Guten Tag Frau Müller, danke für Ihre Nachricht. Lena macht gute Fortschritte. Zehn Minuten gemeinsames Lesen am Tag helfen sehr – ich gebe ihr ein Leseheft mit.', $d->copy()->subDays(1)->setTime(15, 25));
+            $this->demoMessage($dm1, $u['lehrer2'], 'Gern können wir uns auch beim Elternabend am '.$this->demoWochentag($this->demoDate('elternabend_1a')).' kurz dazu austauschen.', $d->copy()->subDays(1)->setTime(15, 27));
 
             // Antwort der Lehrkraft für Familie Müller noch ungelesen
             $this->demoMarkRead($dm1, $u['mueller'], $d->copy()->subDays(2)->setTime(19, 10));
@@ -129,9 +134,9 @@ trait SeedsMessenger
         // ── Gemeldete Nachrichten ─────────────────────────────────
         $message = fn (string $like) => Message::withTrashed()->where('body', 'like', $like)->first();
 
-        if ($m = $message('Manche Eltern hier sollten%')) {
+        if ($m = $message('Ich finde, die Diskussion über die Hausaufgaben%')) {
             $this->demoReport(MessageReport::class, 'message_id', $m->id, $u['mueller'],
-                'Unfreundlicher Ton gegenüber anderen Eltern.',
+                'Die Diskussion im Klassenchat wird hitzig – bitte im Blick behalten.',
                 $m->created_at->copy()->addMinutes(38));
         }
         if ($m = $message('Falls jemand für die Fahrgemeinschaft%')) {

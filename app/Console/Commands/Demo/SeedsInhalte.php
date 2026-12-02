@@ -307,13 +307,13 @@ trait SeedsInhalte
             ->mapWithKeys(fn (string $name) => [$name => Reaction::unguarded(fn () => Reaction::firstOrCreate(['name' => $name]))]);
 
         $plan = [
-            'Willkommen im neuen Schuljahr 2025/26' => [
+            $this->demoPostTitel('willkommen') => [
                 'mueller' => 'like', 'schulz' => 'love', 'fischer' => 'like', 'koch' => 'happy', 'wagner' => 'like',
             ],
             'Spendenaktion: Neue Bücher für die Schulbibliothek' => [
                 'mueller' => 'love', 'bauer' => 'like', 'elternrat' => 'love',
             ],
-            'Einladung zum Sommerfest '.Carbon::now()->year => [
+            $this->demoPostTitel('sommerfest') => [
                 'mueller' => 'happy', 'schulz' => 'love', 'fischer' => 'wow', 'koch' => 'love', 'bauer' => 'happy', 'wagner' => 'haha',
             ],
         ];
@@ -406,9 +406,16 @@ trait SeedsInhalte
 
     private function createDemoArchivPosts(User $admin): void
     {
+        // Fundsachen-Aufruf in der letzten Schulwoche vor den (vergangenen) Herbstferien
+        $herbst = $this->demoFerien('herbst', $this->demoSchuljahrStart());
+        $fundsachenAm = $herbst && $herbst[0]->lt(Carbon::today())
+            ? $this->demoSchoolDayFrom($herbst[0]->copy()->subDays(5), -1)->setTime(9, 30)
+            : Carbon::now()->subWeeks(6);
+        $fundsachenBis = $herbst && $herbst[0]->lt(Carbon::today()) ? $herbst[0]->copy() : Carbon::now()->subWeeks(5);
+
         $posts = [
             [
-                'header' => 'Rückblick: Einschulungsfeier '.Carbon::now()->year,
+                'header' => 'Rückblick: Einschulungsfeier '.$this->demoSchuljahrStart(),
                 'news' => '<p>Liebe Eltern,</p><p>vielen Dank an alle Familien, die bei der Einschulungsfeier geholfen haben! Kuchenbuffet, Aufbau und Abbau haben wunderbar geklappt.</p><p>Herzliche Grüße<br>Die Schulleitung</p>',
                 'author' => $this->users['schulleitung']->id ?? $admin->id,
                 'group' => 'gesamtelternschaft',
@@ -420,8 +427,8 @@ trait SeedsInhalte
                 'news' => '<p>Liebe Eltern,</p><p>vor den Herbstferien haben sich viele Jacken, Mützen und Trinkflaschen angesammelt. Sie liegen bis Freitag im Foyer aus. Danach geben wir sie an die Kleiderkammer.</p>',
                 'author' => $this->users['sekretariat']->id ?? $admin->id,
                 'group' => 'gesamtelternschaft',
-                'created' => Carbon::now()->subWeeks(6),
-                'archiv_ab' => Carbon::now()->subWeeks(5),
+                'created' => $fundsachenAm,
+                'archiv_ab' => $fundsachenBis,
             ],
             [
                 'header' => 'Klasse 3b: Lesenacht in der Schulbibliothek',
@@ -472,9 +479,9 @@ trait SeedsInhalte
     private function createDemoPostImages(): void
     {
         $images = [
-            ['header' => 'Einladung zum Sommerfest '.Carbon::now()->year, 'collection' => 'header',
+            ['header' => $this->demoPostTitel('sommerfest'), 'collection' => 'header',
                 'file' => 'sommerfest.jpg', 'name' => 'Sommerfest', 'text' => 'Sommerfest', 'color' => [245, 158, 11]],
-            ['header' => 'Willkommen im neuen Schuljahr 2025/26', 'collection' => 'images',
+            ['header' => $this->demoPostTitel('willkommen'), 'collection' => 'images',
                 'file' => 'schulhof.jpg', 'name' => 'Schulhof', 'text' => 'Willkommen!', 'color' => [37, 99, 235]],
             ['header' => 'Klasse 3b: Lesenacht in der Schulbibliothek', 'collection' => 'images',
                 'file' => 'lesenacht.jpg', 'name' => 'Lesenacht', 'text' => 'Lesenacht 3b', 'color' => [124, 58, 237]],

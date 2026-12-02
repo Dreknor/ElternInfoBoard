@@ -361,7 +361,7 @@ trait SeedsElternabfragen
         $start = $real->copy()->subDays(4)->setTime(7, 30);
         $inquiry = $this->abfrageCreateAndStart($version, $sekretariat, $schulleitung, $start, [
             'title' => $title,
-            'intro' => 'Am '.$real->copy()->addDays(10)->format('d.m.Y').' besuchen wir mit der Klasse 1a den Zoo Dresden. Abfahrt 8:15 Uhr an der Schule, Rückkehr gegen 14:00 Uhr. Bitte geben Sie Ihr Einverständnis bis zum genannten Datum.',
+            'intro' => 'Am '.$this->demoWochentag($this->demoDate('zoo'), 'l, d.m.Y').' besuchen wir mit der Klasse 1a den Zoo Dresden. Abfahrt 8:15 Uhr an der Schule, Rückkehr gegen 14:00 Uhr. Bitte geben Sie Ihr Einverständnis bis zum genannten Datum.',
             'deadline_at' => $real->copy()->addDays(6)->setTime(23, 59),
             'target_type' => Inquiry::TARGET_GROUPS,
             'target_group_ids' => [$this->groups['klasse_1a']],

@@ -23,6 +23,100 @@ use Illuminate\Support\Facades\DB;
  */
 trait SeedsStundenplan
 {
+    private const DEMO_FAECHER = [
+        'DE' => ['Deutsch', '#EAB308'],
+        'MA' => ['Mathematik', '#3B82F6'],
+        'SU' => ['Sachunterricht', '#14B8A6'],
+        'EN' => ['Englisch', '#EF4444'],
+        'SP' => ['Sport', '#22C55E'],
+        'MU' => ['Musik', '#EC4899'],
+        'KU' => ['Kunst', '#F97316'],
+        'WE' => ['Werken', '#A16207'],
+        'RE' => ['Ev. Religion', '#6366F1'],
+        'CH' => ['Schulchor', '#D946EF'],
+    ];
+
+    /** Klassen: Kurzform => Gruppe, Klassenleitung (kl), Raum, Sport- und Religionslehrkraft. */
+    private const DEMO_KLASSEN = [
+        '1a' => ['group' => 'klasse_1a', 'kl' => 'Berger', 'raum' => 'R101', 'sport' => 'Berger', 'religion' => 'Sommer'],
+        '1b' => ['group' => 'klasse_1b', 'kl' => 'Krause', 'raum' => 'R102', 'sport' => 'Weber', 'religion' => 'Sommer'],
+        '2a' => ['group' => 'klasse_2a', 'kl' => 'Lange', 'raum' => 'R201', 'sport' => 'Weber', 'religion' => 'Sommer'],
+        '3b' => ['group' => 'klasse_3b', 'kl' => 'Hoffmann', 'raum' => 'R203', 'sport' => 'Weber', 'religion' => 'Schneider'],
+        '4a' => ['group' => 'klasse_4a', 'kl' => 'Neumann', 'raum' => 'R204', 'sport' => 'Weber', 'religion' => 'Schneider'],
+    ];
+
+    /**
+     * Wochenpläne (Mo–Fr, je Tag ab der 1. Stunde). Lehrkräfte- und
+     * Raumbelegung ist kollisionsfrei; der Chor (Fr 5.) ist 3b und 4a gemeinsam.
+     */
+    private const DEMO_PLAENE = [
+        '1a' => [
+            1 => ['DE', 'DE', 'MA', 'SU'],
+            2 => ['MA', 'DE', 'RE', 'SU', 'SP'],
+            3 => ['DE', 'MA', 'KU', 'MU', 'SP'],
+            4 => ['MA', 'DE', 'SU', 'WE', 'SP'],
+            5 => ['DE', 'MA', 'RE'],
+        ],
+        '1b' => [
+            1 => ['MA', 'DE', 'SP', 'DE', 'SU'],
+            2 => ['DE', 'MA', 'SU', 'RE', 'KU'],
+            3 => ['MA', 'DE', 'MU', 'SP'],
+            4 => ['DE', 'MA', 'WE', 'SU'],
+            5 => ['RE', 'DE', 'MA', 'SP'],
+        ],
+        '2a' => [
+            1 => ['DE', 'MA', 'SU', 'SP', 'KU'],
+            2 => ['MA', 'DE', 'DE', 'MU'],
+            3 => ['DE', 'MA', 'SP', 'RE', 'KU'],
+            4 => ['MA', 'DE', 'SU', 'RE'],
+            5 => ['DE', 'MA', 'SP', 'SU'],
+        ],
+        '3b' => [
+            1 => ['DE', 'MA', 'SU', 'EN', 'SP'],
+            2 => ['DE', 'MA', 'RE', 'SP', 'KU'],
+            3 => ['DE', 'EN', 'MA', 'SU', 'MU'],
+            4 => ['MA', 'DE', 'SP', 'RE', 'WE'],
+            5 => ['DE', 'MA', 'DE', 'SU', 'CH'],
+        ],
+        '4a' => [
+            1 => ['MA', 'DE', 'SU', 'RE', 'MU'],
+            2 => ['DE', 'MA', 'SP', 'SU', 'EN'],
+            3 => ['MA', 'DE', 'KU', 'WE'],
+            4 => ['DE', 'MA', 'SU', 'EN', 'MU', 'SP'],
+            5 => ['MA', 'DE', 'RE', 'SU', 'CH', 'SP'],
+        ],
+    ];
+
+    /** Lehrkraft (Kürzel) eines Fachs in einer Klasse laut Demo-Stundenplan. */
+    private function demoLehrerFuer(string $kurzform, string $fach): string
+    {
+        $def = self::DEMO_KLASSEN[$kurzform];
+
+        return match ($fach) {
+            'SP' => $def['sport'],
+            'RE' => $def['religion'],
+            'MU', 'EN', 'CH' => 'Richter',
+            default => $def['kl'],
+        };
+    }
+
+    /**
+     * Unterricht an einem Wochentag laut Demo-Stundenplan.
+     *
+     * @return list<array{klasse: string, stunde: int, fach: string, lehrer: string}>
+     */
+    private function demoUnterrichtAm(int $wochentag): array
+    {
+        $stunden = [];
+        foreach (self::DEMO_PLAENE as $kurzform => $woche) {
+            foreach ($woche[$wochentag] ?? [] as $i => $fach) {
+                $stunden[] = ['klasse' => $kurzform, 'stunde' => $i + 1, 'fach' => $fach, 'lehrer' => $this->demoLehrerFuer($kurzform, $fach)];
+            }
+        }
+
+        return $stunden;
+    }
+
     /** Zeitraster: Stunde => [von, bis]. Lücken = Pausen (Frühstück/Hof 9:20–9:50, Mittag 11:30–11:50). */
     private array $demoZeitraster = [
         1 => ['07:45', '08:30'],
@@ -47,18 +141,7 @@ trait SeedsStundenplan
 
         // Fächer (Kürzel passen zu den Farben in den Stundenplan-Ansichten)
         $faecher = [];
-        foreach ([
-            'DE' => ['Deutsch', '#EAB308'],
-            'MA' => ['Mathematik', '#3B82F6'],
-            'SU' => ['Sachunterricht', '#14B8A6'],
-            'EN' => ['Englisch', '#EF4444'],
-            'SP' => ['Sport', '#22C55E'],
-            'MU' => ['Musik', '#EC4899'],
-            'KU' => ['Kunst', '#F97316'],
-            'WE' => ['Werken', '#A16207'],
-            'RE' => ['Ev. Religion', '#6366F1'],
-            'CH' => ['Schulchor', '#D946EF'],
-        ] as $kuerzel => [$name, $farbe]) {
+        foreach (self::DEMO_FAECHER as $kuerzel => [$name, $farbe]) {
             $faecher[$kuerzel] = $this->demoRestored(Fach::withTrashed()->updateOrCreate(
                 ['kuerzel' => $kuerzel],
                 ['name' => $name, 'farbe' => $farbe],
@@ -110,13 +193,7 @@ trait SeedsStundenplan
         // Klassen: Kurzform wie in den Vertretungen ('1a'), Name = Gruppenname
         // ('1a – Frösche'), damit StundenplanDataProvider::klassenForChild die Kinder
         // über ihre Klassengruppe zuordnet (normalisierter Namensvergleich).
-        $klassenDef = [
-            '1a' => ['group' => 'klasse_1a', 'kl' => 'Berger', 'raum' => 'R101', 'sport' => 'Berger', 'religion' => 'Sommer'],
-            '1b' => ['group' => 'klasse_1b', 'kl' => 'Krause', 'raum' => 'R102', 'sport' => 'Weber', 'religion' => 'Sommer'],
-            '2a' => ['group' => 'klasse_2a', 'kl' => 'Lange', 'raum' => 'R201', 'sport' => 'Weber', 'religion' => 'Sommer'],
-            '3b' => ['group' => 'klasse_3b', 'kl' => 'Hoffmann', 'raum' => 'R203', 'sport' => 'Weber', 'religion' => 'Schneider'],
-            '4a' => ['group' => 'klasse_4a', 'kl' => 'Neumann', 'raum' => 'R204', 'sport' => 'Weber', 'religion' => 'Schneider'],
-        ];
+        $klassenDef = self::DEMO_KLASSEN;
         $klassen = [];
         foreach ($klassenDef as $kurzform => $def) {
             $groupName = isset($this->groups[$def['group']])
@@ -128,45 +205,7 @@ trait SeedsStundenplan
             ));
         }
 
-        // Wochenpläne (Mo–Fr, je Tag ab der 1. Stunde). Lehrkräfte- und
-        // Raumbelegung ist kollisionsfrei; der Chor (Fr 5.) ist 3b und 4a gemeinsam.
-        $plaene = [
-            '1a' => [
-                1 => ['DE', 'DE', 'MA', 'SU'],
-                2 => ['MA', 'DE', 'RE', 'SU', 'SP'],
-                3 => ['DE', 'MA', 'KU', 'MU', 'SP'],
-                4 => ['MA', 'DE', 'SU', 'WE', 'SP'],
-                5 => ['DE', 'MA', 'RE'],
-            ],
-            '1b' => [
-                1 => ['MA', 'DE', 'SP', 'DE', 'SU'],
-                2 => ['DE', 'MA', 'SU', 'RE', 'KU'],
-                3 => ['MA', 'DE', 'MU', 'SP'],
-                4 => ['DE', 'MA', 'WE', 'SU'],
-                5 => ['RE', 'DE', 'MA', 'SP'],
-            ],
-            '2a' => [
-                1 => ['DE', 'MA', 'SU', 'SP', 'KU'],
-                2 => ['MA', 'DE', 'DE', 'MU'],
-                3 => ['DE', 'MA', 'SP', 'RE', 'KU'],
-                4 => ['MA', 'DE', 'SU', 'RE'],
-                5 => ['DE', 'MA', 'SP', 'SU'],
-            ],
-            '3b' => [
-                1 => ['DE', 'MA', 'SU', 'EN', 'SP'],
-                2 => ['DE', 'MA', 'RE', 'SP', 'KU'],
-                3 => ['DE', 'EN', 'MA', 'SU', 'MU'],
-                4 => ['MA', 'DE', 'SP', 'RE', 'WE'],
-                5 => ['DE', 'MA', 'DE', 'SU', 'CH'],
-            ],
-            '4a' => [
-                1 => ['MA', 'DE', 'SU', 'RE', 'MU'],
-                2 => ['DE', 'MA', 'SP', 'SU', 'EN'],
-                3 => ['MA', 'DE', 'KU', 'WE'],
-                4 => ['DE', 'MA', 'SU', 'EN', 'MU', 'SP'],
-                5 => ['MA', 'DE', 'RE', 'SU', 'CH', 'SP'],
-            ],
-        ];
+        $plaene = self::DEMO_PLAENE;
 
         // Anstehende Demo-Vertretungen: ausgefallenes Fach steht auch im Stundenplan.
         $fachByName = collect($faecher)->mapWithKeys(fn (Fach $f, $k) => [$f->name => $k])->all();
@@ -205,12 +244,7 @@ trait SeedsStundenplan
                         continue; // gemeinsamer Unterricht bereits angelegt
                     }
 
-                    $lehrerKuerzel = match ($fach) {
-                        'SP' => $def['sport'],
-                        'RE' => $def['religion'],
-                        'MU', 'EN', 'CH' => 'Richter',
-                        default => $def['kl'],
-                    };
+                    $lehrerKuerzel = $this->demoLehrerFuer($kurzform, $fach);
                     $raumKuerzel = match ($fach) {
                         'SP' => 'TH',
                         'MU' => 'MUS',
@@ -287,15 +321,16 @@ trait SeedsStundenplan
             }
         }
 
-        // Abwesenheiten passend zu den Demo-Vertretungen (Hoffmann krank morgen,
-        // Fortbildung übermorgen laut Vertretungsplan-News) und eine Klassenfahrt der 4a in der nächsten Woche.
-        $tomorrow = Carbon::tomorrow();
-        $dayAfter = Carbon::today()->addDays(2);
+        // Abwesenheiten an denselben Tagen wie die Demo-Vertretungen (DemoSetup::createVertretungen:
+        // Hoffmann krank am nächsten, Berger auf Fortbildung am übernächsten Schultag) und eine
+        // Klassenfahrt der 4a in der nächsten Woche.
+        $krank = $this->demoDate('krank');
+        $fortbildung = $this->demoDate('fortbildung');
         $nextWeek = now()->startOfWeek()->addWeek();
 
         $absences = [
-            'demo-1' => ['Hoffmann', $tomorrow, $tomorrow, 'krank'],
-            'demo-2' => ['Berger', $dayAfter, $dayAfter, 'Fortbildung'],
+            'demo-1' => ['Hoffmann', $krank, $krank, 'krank'],
+            'demo-2' => ['Berger', $fortbildung, $fortbildung, 'Fortbildung'],
             'demo-3' => ['Neumann', $nextWeek->copy()->addDay(), $nextWeek->copy()->addDays(3), 'Klassenfahrt 4a'],
             'demo-4' => ['Klasse 4a', $nextWeek->copy()->addDay(), $nextWeek->copy()->addDays(3), 'Klassenfahrt'],
         ];

@@ -23,6 +23,7 @@ use App\Model\Module;
 use App\Model\Notification;
 use App\Model\Pflichtstunde;
 use App\Model\Poll;
+use App\Model\Poll_Answers;
 use App\Model\Poll_Option;
 use App\Model\Poll_Votes;
 use App\Model\Post;
@@ -57,6 +58,7 @@ class DemoSetup extends Command
     use Demo\SeedsElternabfragen;
     use Demo\SeedsFamilieUndCare;
     use Demo\SeedsInhalte;
+    use Demo\SeedsKalender;
     use Demo\SeedsMessenger;
     use Demo\SeedsStundenplan;
 
@@ -231,7 +233,7 @@ class DemoSetup extends Command
                 ['Sekretariat', 'sekretariat@ev-schulzentrum-demo.de', 'Demo1234!'],
                 ['Klassenlehrerin 3b', 'hoffmann@ev-schulzentrum-demo.de', 'Demo1234!'],
                 ['Elternrat-Sprecher', 'elternrat@ev-schulzentrum-demo.de', 'Demo1234!'],
-                ['Familie Müller', 'mueller@ev-schulzentrum-demo.de', 'Demo1234!'],
+                ['Anna Müller (Mutter, Familie Müller)', 'mueller@ev-schulzentrum-demo.de', 'Demo1234!'],
                 ['Familie Schulz', 'schulz@ev-schulzentrum-demo.de', 'Demo1234!'],
                 ['Familie Fischer', 'fischer@ev-schulzentrum-demo.de', 'Demo1234!'],
                 ['Familie Koch', 'koch@ev-schulzentrum-demo.de', 'Demo1234!'],
@@ -266,39 +268,43 @@ class DemoSetup extends Command
         $this->setupStep('Berechtigungen & Rollen', fn() => $this->createPermissionsAndRoles());
         $admin = $this->setupStep('Admin-Benutzer', fn() => $this->createAdminUser($adminName, $adminEmail, $adminPassword));
         $this->setupStep('Demo-Benutzer', fn() => $this->createDemoUsers());
+        // Autor/Freigabe der Demo-Inhalte ist die fiktive Schulleitung, nicht das (ggf. echte) Admin-Konto
+        $author = $this->users['schulleitung'] ?? $admin;
         $this->setupStep('Gruppen', fn() => $this->createGroups());
         $this->setupStep('Benutzer den Gruppen zuordnen', fn() => $this->assignUsersToGroups());
         $this->setupStep('Kinder', fn() => $this->createChildren());
         $this->setupStep('Einstellungen', fn() => $this->configureSettings());
         $this->setupStep('Module aktivieren', fn() => $this->activateModules());
+        // Ferien zuerst: Termine, Ausflüge und Vertretungen werden auf Schultage gelegt
+        $this->setupStep('Schulferien', fn() => $this->createHolidays());
         $this->setupStep('Krankheiten', fn() => $this->createDiseases());
         $this->setupStep('Krankmeldungen', fn() => $this->createKrankmeldungen());
         $this->setupStep('Schickzeiten', fn() => $this->createSchickzeiten());
-        $this->setupStep('Nachrichten (Posts)', fn() => $this->createPosts($admin));
-        $this->setupStep('Termine', fn() => $this->createTermine($admin));
-        $this->setupStep('Listen & Elterngespräche', fn() => $this->createListen($admin));
-        $this->setupStep('Elternrat', fn() => $this->createElternrat($admin));
+        $this->setupStep('Termine', fn() => $this->createTermine($author));
+        $this->setupStep('Nachrichten (Posts)', fn() => $this->createPosts($author));
+        $this->setupStep('Listen & Elterngespräche', fn() => $this->createListen($author));
+        $this->setupStep('Elternrat', fn() => $this->createElternrat($author));
         $this->setupStep('Vertretungsplan', fn() => $this->createVertretungen());
         $this->setupStep('Losungen', fn() => $this->createLosungen());
-        $this->setupStep('Pflichtstunden', fn() => $this->createPflichtstunden($admin));
-        $this->setupStep('Infoseiten', fn() => $this->createSites($admin));
-        $this->setupStep('Schulferien', fn() => $this->createHolidays());
-        $this->setupStep('Arbeitsgemeinschaften', fn() => $this->createArbeitsgemeinschaften($admin));
-        $this->setupStep('Benachrichtigungen', fn() => $this->createNotifications($admin));
+        $this->setupStep('Pflichtstunden', fn() => $this->createPflichtstunden($author));
+        $this->setupStep('Infoseiten', fn() => $this->createSites($author));
+        $this->setupStep('Arbeitsgemeinschaften', fn() => $this->createArbeitsgemeinschaften($author));
         // Weitere Module (app/Console/Commands/Demo)
         $this->setupStep('Familien & Bezugspersonen', fn() => $this->createFamilien());
         $this->setupStep('Hort: Anwesenheit, Notizen, Abholungen', fn() => $this->createCareExtras());
         $this->setupStep('Meldepflichtige Erkrankungen', fn() => $this->createActiveDiseases());
         $this->setupStep('Stundenplan', fn() => $this->createStundenplan());
         $this->setupStep('Vertretungsplan: Wochen & Abwesenheiten', fn() => $this->createVertretungsplanExtras());
-        $this->setupStep('Messenger', fn() => $this->createMessenger($admin));
-        $this->setupStep('Moderation', fn() => $this->createModeration($admin));
+        $this->setupStep('Messenger', fn() => $this->createMessenger($author));
+        $this->setupStep('Moderation', fn() => $this->createModeration($author));
         $this->setupStep('Elternabfragen', fn() => $this->createElternabfragen($admin));
         $this->setupStep('Reinigungsplan', fn() => $this->createReinigung());
-        $this->setupStep('Links', fn() => $this->createLinks($admin));
-        $this->setupStep('Changelog', fn() => $this->createChangelog($admin));
-        $this->setupStep('Nachrichten: Reaktionen, Bilder, Antworten, Archiv', fn() => $this->createNachrichtenExtras($admin));
-        $this->setupStep('Dateien', fn() => $this->createDateien($admin));
+        $this->setupStep('Links', fn() => $this->createLinks($author));
+        $this->setupStep('Changelog', fn() => $this->createChangelog($author));
+        $this->setupStep('Nachrichten: Reaktionen, Bilder, Antworten, Archiv', fn() => $this->createNachrichtenExtras($author));
+        $this->setupStep('Dateien', fn() => $this->createDateien($author));
+        // Benachrichtigungen zuletzt: verweisen auf Beiträge, Termine und Listen
+        $this->setupStep('Benachrichtigungen', fn() => $this->createNotifications($admin));
         // Admin allen Gruppen zuordnen
         $this->setupStep('Admin zu allen Gruppen hinzufügen', fn() => $this->addAdminToAllGroups($admin));
     }
@@ -430,10 +436,12 @@ class DemoSetup extends Command
                 'email' => 'elternrat@ev-schulzentrum-demo.de',
                 'roles' => ['Elternrat', 'Eltern'],
             ],
+            // Persönliches Konto der Mutter (Haushalt „Familie Müller“ entsteht in createFamilien);
+            // Mitglied im Elternrat wie Familie Fischer
             'mueller' => [
-                'name' => 'Familie Müller',
+                'name' => 'Anna Müller',
                 'email' => 'mueller@ev-schulzentrum-demo.de',
-                'roles' => ['Eltern'],
+                'roles' => ['Eltern', 'Elternrat'],
             ],
             'schulz' => [
                 'name' => 'Familie Schulz',
@@ -443,7 +451,7 @@ class DemoSetup extends Command
             'fischer' => [
                 'name' => 'Familie Fischer',
                 'email' => 'fischer@ev-schulzentrum-demo.de',
-                'roles' => ['Eltern'],
+                'roles' => ['Eltern', 'Elternrat'],
             ],
             'koch' => [
                 'name' => 'Familie Koch',
@@ -474,8 +482,19 @@ class DemoSetup extends Command
                 ]
             );
             $user->restore();
+            if ($key === 'mueller' && $user->name === 'Familie Müller') {
+                // Konto früherer Demo-Läufe umbenennen (Anrede „Frau Müller“, Beziehung Mutter)
+                $user->update(['name' => $data['name']]);
+            }
             if (!empty($data['roles'])) {
                 $user->syncRoles($data['roles']);
+            }
+            if (in_array($key, ['mueller', 'schulz', 'fischer', 'koch', 'bauer', 'wagner'], true)) {
+                // Kalender-Abo der Familienkonten freigeben (iCal-Feed /{uuid}/ical)
+                $user->forceFill([
+                    'uuid' => $user->uuid ?: (string) \Illuminate\Support\Str::uuid(),
+                    'releaseCalendar' => true,
+                ])->save();
             }
             $this->users[$key] = $user;
         }
@@ -846,7 +865,9 @@ class DemoSetup extends Command
 
         // Prüfen ob disease_id-Spalte existiert (ältere Installationen ohne Migration)
         $hasDiseaseId = \Illuminate\Support\Facades\Schema::hasColumn('krankmeldungen', 'disease_id');
-        $disease = $hasDiseaseId ? Disease::first() : null;
+        // Erkältung ist nicht meldepflichtig – nur verknüpfen, wenn die Liste sie enthält
+        // (der DiseasesSeeder kennt nur meldepflichtige Krankheiten, z. B. Cholera)
+        $disease = $hasDiseaseId ? Disease::where('name', 'like', 'Erkältung%')->first() : null;
 
         $krankmeldung1 = [
             'name' => 'Paul Koch',
@@ -895,10 +916,11 @@ class DemoSetup extends Command
             ['child' => 'lena_mueller', 'parent' => 'mueller', 'weekday' => 2, 'time' => '13:30'],
             ['child' => 'lena_mueller', 'parent' => 'mueller', 'weekday' => 3, 'time' => '15:00'],
             ['child' => 'lena_mueller', 'parent' => 'mueller', 'weekday' => 4, 'time' => '13:30'],
-            ['child' => 'lena_mueller', 'parent' => 'mueller', 'weekday' => 5, 'time' => '12:15'],
+            // Freitag nach der AG „Natur und Umwelt“ (13:00–14:00)
+            ['child' => 'lena_mueller', 'parent' => 'mueller', 'weekday' => 5, 'time' => '14:15'],
             // Tim Bauer – Mi früher
             ['child' => 'tim_bauer', 'parent' => 'bauer', 'weekday' => 3, 'time' => '12:15'],
-            ['child' => 'tim_bauer', 'parent' => 'bauer', 'weekday' => 5, 'time' => '12:15'],
+            ['child' => 'tim_bauer', 'parent' => 'bauer', 'weekday' => 5, 'time' => '14:15'],
         ];
 
         foreach ($schickzeiten as $sz) {
@@ -937,11 +959,11 @@ class DemoSetup extends Command
         // Nachrichten-Autor-IDs
         $schulleitungId = $this->users['schulleitung']->id;
         $lehrerinId = $this->users['lehrerin']->id;
-        $adminId = $admin->id;
+        $sekretariatId = $this->users['sekretariat']->id ?? $admin->id;
 
         // Post 1: Willkommen – an alle
         $post1 = Post::firstOrCreate(
-            ['header' => 'Willkommen im neuen Schuljahr 2025/26'],
+            ['header' => $this->demoPostTitel('willkommen')],
             [
                 'news' => '<p>Liebe Eltern und Sorgeberechtigte,</p><p>wir begrüßen Sie herzlich zum neuen Schuljahr am <strong>Evangelischen Schulzentrum Radebeul</strong>! Wir freuen uns auf eine gemeinsame Zeit voller Lernen, Lachen und Wachsen.</p><p>Über dieses Portal erhalten Sie alle wichtigen Informationen zu Ihrem Kind, können Krankmeldungen absenden, Termine einsehen und vieles mehr.</p><p>Bei Fragen steht Ihnen unser Sekretariat gerne zur Verfügung.</p><p>Herzliche Grüße<br>Die Schulleitung</p>',
                 'released' => true,
@@ -958,7 +980,7 @@ class DemoSetup extends Command
         $post2 = Post::firstOrCreate(
             ['header' => 'Schulausflug Klasse 3b – Elbsandsteingebirge'],
             [
-                'news' => '<p>Liebe Eltern der Klasse 3b,</p><p>wir planen für den <strong>' . Carbon::now()->addWeeks(3)->format('d.m.Y') . '</strong> einen Tagesausflug ins Elbsandsteingebirge zur Bastei. Die Kinder erkunden auf einem kindgerechten Wanderweg die Felsen und lernen die Landschaft kennen.</p><p><strong>Details:</strong></p><ul><li>Abfahrt: 8:00 Uhr am Schulhof</li><li>Rückkehr: ca. 16:30 Uhr</li><li>Kosten: 8,50 € (Bus + Eintritt)</li><li>Bitte festes Schuhwerk und Lunchpaket mitbringen</li></ul><p>Bitte melden Sie Ihr Kind verbindlich an:</p>',
+                'news' => '<p>Liebe Eltern der Klasse 3b,</p><p>wir planen für <strong>' . $this->demoWochentag($this->demoDate('ausflug_3b'), 'l, d.m.Y') . '</strong> einen Tagesausflug ins Elbsandsteingebirge zur Bastei. Die Kinder erkunden auf einem kindgerechten Wanderweg die Felsen und lernen die Landschaft kennen.</p><p><strong>Details:</strong></p><ul><li>Abfahrt: 8:00 Uhr am Schulhof</li><li>Rückkehr: ca. 16:30 Uhr</li><li>Kosten: 8,50 € (Bus + Eintritt)</li><li>Bitte festes Schuhwerk und Lunchpaket mitbringen</li></ul><p>Bitte melden Sie Ihr Kind verbindlich an:</p>',
                 'released' => true,
                 'archiv_ab' => Carbon::now()->addWeeks(6), // ohne Datum gelten Beiträge teils als archiviert
                 'author' => $lehrerinId,
@@ -989,10 +1011,12 @@ class DemoSetup extends Command
         // Demo-Rückmeldungen
 
         // Post 3: Elternabend – mit einfacher Rückmeldung
+        $elternabend = $this->demoDate('elternabend_1a');
+        $elternabendRueckmeldung = $elternabend->copy()->subWeek()->max(Carbon::today()->addDays(2));
         $post3 = Post::firstOrCreate(
-            ['header' => 'Elternabend Klasse 1a – ' . Carbon::now()->addWeeks(2)->format('d.m.Y')],
+            ['header' => 'Elternabend Klasse 1a – ' . $elternabend->format('d.m.Y')],
             [
-                'news' => '<p>Liebe Eltern der Klasse 1a,</p><p>wir laden Sie herzlich zum Elternabend am <strong>' . Carbon::now()->addWeeks(2)->format('d.m.Y') . ' um 19:00 Uhr</strong> in den Konferenzraum der Schule ein.</p><p>Auf der Tagesordnung stehen:</p><ul><li>Rückblick auf das erste Schulhalbjahr</li><li>Informationen zum Förderunterricht</li><li>Planung des Sommerfestes</li><li>Verschiedenes</li></ul><p>Bitte melden Sie Ihre Teilnahme bis ' . Carbon::now()->addWeeks(1)->format('d.m.Y') . ' zurück.</p>',
+                'news' => '<p>Liebe Eltern der Klasse 1a,</p><p>wir laden Sie herzlich zum Elternabend am <strong>' . $this->demoWochentag($elternabend, 'l, d.m.Y') . ' um 19:00 Uhr</strong> in den Konferenzraum der Schule ein.</p><p>Auf der Tagesordnung stehen:</p><ul><li>Rückblick auf die bisherigen Schulwochen</li><li>Informationen zum Förderunterricht</li><li>Planung des Sommerfestes</li><li>Verschiedenes</li></ul><p>Bitte melden Sie Ihre Teilnahme bis ' . $elternabendRueckmeldung->format('d.m.Y') . ' zurück.</p>',
                 'released' => false,
                 'archiv_ab' => Carbon::now()->addWeeks(6), // ohne Datum gelten Beiträge teils als archiviert
                 'author' => $this->users['lehrer2']->id,
@@ -1006,7 +1030,7 @@ class DemoSetup extends Command
             ['post_id' => $post3->id],
             [
                 'empfaenger' => $this->users['lehrer2']->id,
-                'ende' => Carbon::now()->addWeeks(1),
+                'ende' => $elternabendRueckmeldung,
                 'text' => 'Ich nehme am Elternabend teil.',
                 'pflicht' => false,
                 'type' => 'text',
@@ -1017,9 +1041,9 @@ class DemoSetup extends Command
 
         // Post 4: Datenschutz – mit Lesequittung
         $post4 = Post::firstOrCreate(
-            ['header' => 'Wichtig: Datenschutzerklärung 2025/26'],
+            ['header' => $this->demoPostTitel('datenschutz')],
             [
-                'news' => '<p>Liebe Eltern,</p><p>wir haben unsere Datenschutzerklärung aktualisiert. Diese regelt, wie wir mit den personenbezogenen Daten Ihrer Kinder und Ihrer Familie umgehen.</p><p>Bitte lesen Sie die aktualisierte Datenschutzerklärung aufmerksam durch. Sie finden diese auch in der Schule zur Einsichtnahme aus.</p><p>Mit der Bestätigung dieser Nachricht bestätigen Sie, die Datenschutzerklärung zur Kenntnis genommen zu haben.</p>',
+                'news' => '<p>Liebe Eltern,</p><p>wir haben unsere Datenschutzerklärung aktualisiert. Diese regelt, wie wir mit den personenbezogenen Daten Ihrer Kinder und Ihrer Familie umgehen.</p><p>Bitte lesen Sie die aktualisierte Datenschutzerklärung aufmerksam durch. Sie finden sie im Anhang dieser Nachricht; außerdem liegt sie in der Schule zur Einsichtnahme aus.</p><p>Mit der Bestätigung dieser Nachricht bestätigen Sie, die Datenschutzerklärung zur Kenntnis genommen zu haben.</p>',
                 'released' => true,
                 'author' => $schulleitungId,
                 'type' => 'post',
@@ -1031,6 +1055,19 @@ class DemoSetup extends Command
             ]
         );
         $this->attachGroupToPost($post4, 'gesamtelternschaft');
+        // Datenschutzerklärung als PDF-Anhang (Collection „files“ wie NachrichtenController)
+        if (! $post4->getMedia('files')->contains('file_name', 'Datenschutzerklaerung.pdf')) {
+            $post4->addMediaFromString($this->demoPdf(
+                'Datenschutzerklärung ' . $this->demoSchuljahrLabel(),
+                '<p>Das Ev. Schulzentrum Radebeul (Demo) verarbeitet personenbezogene Daten von Schülerinnen und Schülern sowie ihren Sorgeberechtigten ausschließlich zur Erfüllung des Bildungs- und Erziehungsauftrags (Sächsisches Schulgesetz, Art. 6 Abs. 1 lit. c und e DSGVO).</p>'
+                . '<h3>Welche Daten?</h3><ul><li>Stammdaten (Name, Klasse, Kontaktdaten der Sorgeberechtigten)</li><li>Krankmeldungen und Abholzeiten</li><li>Einwilligungen, z. B. für Fotos</li></ul>'
+                . '<h3>Ihre Rechte</h3><p>Sie haben das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung sowie auf Widerruf erteilter Einwilligungen. Wenden Sie sich dazu an das Sekretariat (sekretariat@ev-schulzentrum-demo.de).</p>'
+                . '<p><em>Dies ist ein Demo-Dokument ohne rechtliche Verbindlichkeit.</em></p>'
+            ))
+                ->usingFileName('Datenschutzerklaerung.pdf')
+                ->usingName('Datenschutzerklärung ' . $this->demoSchuljahrLabel())
+                ->toMediaCollection('files');
+        }
         // Eine Lesequittung als Demo
         if (isset($this->users['mueller'])) {
             ReadReceipts::firstOrCreate(
@@ -1055,10 +1092,11 @@ class DemoSetup extends Command
         $this->attachGroupToPost($post5, 'gesamtelternschaft');
 
         // Post 6: Sommerfest
+        $sommerfest = $this->demoDate('sommerfest');
         $post6 = Post::firstOrCreate(
-            ['header' => 'Einladung zum Sommerfest ' . Carbon::now()->year],
+            ['header' => $this->demoPostTitel('sommerfest')],
             [
-                'news' => '<p>Liebe Schulgemeinschaft,</p><p>herzliche Einladung zu unserem diesjährigen <strong>Sommerfest am ' . Carbon::now()->addMonths(3)->format('d.m.Y') . ' ab 14:00 Uhr</strong> auf dem Schulgelände!</p><p>Es erwartet Sie und Ihre Kinder:</p><ul><li>Auftritte der Schulchöre und -kapelle</li><li>Kaffee, Kuchen und Grillen</li><li>Spiele und Aktivitäten für Kinder</li><li>Flohmarkt</li><li>Ausstellung der Kunstprojekte</li></ul><p>Wir freuen uns auf einen gemeinsamen Nachmittag!</p>',
+                'news' => '<p>Liebe Schulgemeinschaft,</p><p>bitte merken Sie sich schon jetzt vor: Unser <strong>Sommerfest findet am ' . $this->demoWochentag($sommerfest, 'l, d.m.Y') . ' ab 14:00 Uhr</strong> auf dem Schulgelände statt!</p><p>Es erwartet Sie und Ihre Kinder:</p><ul><li>Auftritte der Schulchöre und -kapelle</li><li>Kaffee, Kuchen und Grillen</li><li>Spiele und Aktivitäten für Kinder</li><li>Flohmarkt</li><li>Ausstellung der Kunstprojekte</li></ul><p>Wir freuen uns auf einen gemeinsamen Nachmittag!</p>',
                 'released' => true,
                 'archiv_ab' => Carbon::now()->addWeeks(6), // ohne Datum gelten Beiträge teils als archiviert
                 'author' => $schulleitungId,
@@ -1069,14 +1107,21 @@ class DemoSetup extends Command
         );
         $this->attachGroupToPost($post6, 'gesamtelternschaft');
 
-        // Post 7: Externe Angebote
+        // Post 7: Externe Angebote – Kursstart zum nächsten Halbjahr (Februar bzw. September),
+        // Anmeldeschluss zwei Wochen vorher; der Beitrag wird danach archiviert
+        $kursstart = Carbon::today()->addWeeks(4);
+        $kursstart = $kursstart->month >= 9 || $kursstart->month < 2
+            ? Carbon::create($kursstart->month >= 9 ? $kursstart->year + 1 : $kursstart->year, 2, 1)
+            : Carbon::create($kursstart->year, 9, 1);
+        $anmeldeschluss = $kursstart->copy()->subWeeks(2);
+        $kursMonat = $kursstart->copy()->locale('de')->translatedFormat('F Y');
         $post7 = Post::firstOrCreate(
-            ['header' => 'Musikschule Radebeul – Anmeldung für Herbstkurse'],
+            ['header' => 'Musikschule Radebeul – Anmeldung für neue Kurse ab ' . $kursMonat],
             [
-                'news' => '<p>Die Musikschule Radebeul bietet ab September neue Kurse für Kinder ab 5 Jahren an:</p><ul><li>Musikalische Früherziehung (5–7 Jahre)</li><li>Blockflöte Anfänger</li><li>Keyboard für Kinder</li><li>Kinderchor</li></ul><p>Anmeldungen sind bis 15. August möglich unter musikschule-radebeul.de</p>',
+                'news' => '<p>Die Musikschule Radebeul bietet ab ' . $kursMonat . ' neue Kurse für Kinder ab 5 Jahren an:</p><ul><li>Musikalische Früherziehung (5–7 Jahre)</li><li>Blockflöte Anfänger</li><li>Keyboard für Kinder</li><li>Kinderchor</li></ul><p>Anmeldungen sind bis ' . $anmeldeschluss->format('d.m.Y') . ' möglich unter musikschule-radebeul.de</p>',
                 'released' => true,
-                'archiv_ab' => Carbon::now()->addWeeks(6), // ohne Datum gelten Beiträge teils als archiviert
-                'author' => $adminId,
+                'archiv_ab' => $anmeldeschluss->copy()->endOfDay(),
+                'author' => $sekretariatId,
                 'type' => 'post',
                 'reactable' => false,
                 'external' => true,
@@ -1099,15 +1144,30 @@ class DemoSetup extends Command
         $opt2 = Poll_Option::firstOrCreate(['poll_id' => $poll->id, 'option' => '10–20 €']);
         $opt3 = Poll_Option::firstOrCreate(['poll_id' => $poll->id, 'option' => 'mehr als 20 €']);
         $opt4 = Poll_Option::firstOrCreate(['poll_id' => $poll->id, 'option' => 'Ich kann leider nicht spenden']);
-        // Demo-Stimmen
+        // Demo-Stimmen: Poll_Votes hält fest, wer abgestimmt hat, Poll_Answers (anonym) die
+        // gewählte Option. Fehlen die Antworten (ältere Läufe), werden sie nachgetragen.
+        $answersMissing = ! Poll_Answers::where('poll_id', $poll->id)->exists();
         foreach (['mueller' => $opt1->id, 'schulz' => $opt2->id, 'bauer' => $opt2->id] as $pk => $optId) {
             if (isset($this->users[$pk])) {
-                Poll_Votes::firstOrCreate([
+                $vote = Poll_Votes::firstOrCreate([
                     'poll_id' => $poll->id,
                     'author_id' => $this->users[$pk]->id,
                 ]);
+                if ($vote->wasRecentlyCreated || $answersMissing) {
+                    Poll_Answers::create(['poll_id' => $poll->id, 'option_id' => $optId]);
+                }
             }
         }
+    }
+
+    /** Titel der Demo-Beiträge mit Schuljahr bzw. Jahr (auch für Reaktionen/Bilder in Demo\SeedsInhalte). */
+    private function demoPostTitel(string $key): string
+    {
+        return match ($key) {
+            'willkommen' => 'Willkommen im neuen Schuljahr ' . $this->demoSchuljahrLabel(),
+            'datenschutz' => 'Wichtig: Datenschutzerklärung ' . $this->demoSchuljahrLabel(),
+            'sommerfest' => 'Einladung zum Sommerfest ' . $this->demoDate('sommerfest')->year,
+        };
     }
 
     private function attachGroupToPost(Post $post, string $groupKey): void
@@ -1134,67 +1194,88 @@ class DemoSetup extends Command
     // =========================================================================
     private function createTermine(User $admin): void
     {
+        // Alle Daten relativ zu heute und auf Schultagen (siehe Demo\SeedsKalender)
+        $at = fn (string $key, int $h, int $m = 0) => $this->demoDate($key)->setTime($h, $m);
+        [$zeugnisName, $zeugnisTag] = $this->demoZeugnisausgabe();
+        $pfingsten = $this->demoFerien('pfingsten', $this->demoDate('pfingstferien')->year);
+
         $termine = [
             [
                 'terminname' => 'Elternabend Klasse 1a',
-                'start' => Carbon::now()->addWeeks(2)->setTime(19, 0),
-                'ende' => Carbon::now()->addWeeks(2)->setTime(21, 0),
+                'start' => $at('elternabend_1a', 19),
+                'ende' => $at('elternabend_1a', 21),
+                'fullDay' => false,
+                'public' => false,
+                'groups' => ['klasse_1a'],
+            ],
+            [
+                'terminname' => 'Fototermin Klasse 1a',
+                'start' => $at('fototermin', 7, 45),
+                'ende' => $at('fototermin', 11, 30),
+                'fullDay' => false,
+                'public' => false,
+                'groups' => ['klasse_1a'],
+            ],
+            [
+                'terminname' => 'Ausflug in den Zoo Dresden – Klasse 1a',
+                'start' => $at('zoo', 8, 15),
+                'ende' => $at('zoo', 14),
                 'fullDay' => false,
                 'public' => false,
                 'groups' => ['klasse_1a'],
             ],
             [
                 'terminname' => 'Schulausflug Klasse 3b – Bastei',
-                'start' => Carbon::now()->addWeeks(3)->setTime(8, 0),
-                'ende' => Carbon::now()->addWeeks(3)->setTime(17, 0),
+                'start' => $at('ausflug_3b', 8),
+                'ende' => $at('ausflug_3b', 16, 30),
                 'fullDay' => false,
                 'public' => false,
                 'groups' => ['klasse_3b'],
             ],
             [
                 'terminname' => 'Sommerfest der Schule',
-                'start' => Carbon::now()->addMonths(3)->setTime(14, 0),
-                'ende' => Carbon::now()->addMonths(3)->setTime(19, 0),
+                'start' => $at('sommerfest', 14),
+                'ende' => $at('sommerfest', 19),
                 'fullDay' => false,
                 'public' => true,
                 'groups' => ['gesamtelternschaft'],
             ],
             [
                 'terminname' => 'Tag der offenen Tür',
-                'start' => Carbon::now()->addMonths(1)->startOfDay(),
-                'ende' => Carbon::now()->addMonths(1)->setTime(16, 0),
+                'start' => $at('tag_der_offenen_tuer', 9),
+                'ende' => $at('tag_der_offenen_tuer', 13),
                 'fullDay' => false,
                 'public' => true,
                 'groups' => ['gesamtelternschaft'],
             ],
             [
                 'terminname' => 'Pfingstferien Sachsen',
-                'start' => Carbon::now()->addWeeks(7)->startOfDay(),
-                'ende' => Carbon::now()->addWeeks(8)->endOfDay(),
+                'start' => $pfingsten[0]->copy()->startOfDay(),
+                'ende' => $pfingsten[1]->copy()->endOfDay(),
                 'fullDay' => true,
                 'public' => true,
                 'groups' => ['gesamtelternschaft'],
             ],
             [
                 'terminname' => 'Frühjahrskonzert – Schulchor & Schulkapelle',
-                'start' => Carbon::now()->addWeeks(5)->setTime(18, 0),
-                'ende' => Carbon::now()->addWeeks(5)->setTime(20, 30),
+                'start' => $at('konzert', 18),
+                'ende' => $at('konzert', 20, 30),
                 'fullDay' => false,
                 'public' => true,
                 'groups' => ['gesamtelternschaft'],
             ],
             [
                 'terminname' => 'Elternratssitzung',
-                'start' => Carbon::now()->addWeeks(1)->setTime(19, 30),
-                'ende' => Carbon::now()->addWeeks(1)->setTime(21, 0),
+                'start' => $at('elternrat', 19, 30),
+                'ende' => $at('elternrat', 21),
                 'fullDay' => false,
                 'public' => false,
                 'groups' => ['elternrat_gruppe'],
             ],
             [
-                'terminname' => 'Zeugnisausgabe',
-                'start' => Carbon::now()->addMonths(4)->setTime(7, 30),
-                'ende' => Carbon::now()->addMonths(4)->setTime(11, 0),
+                'terminname' => $zeugnisName,
+                'start' => $zeugnisTag->copy()->setTime(7, 45),
+                'ende' => $zeugnisTag->copy()->setTime(10, 35),
                 'fullDay' => false,
                 'public' => true,
                 'groups' => ['gesamtelternschaft'],
@@ -1216,6 +1297,12 @@ class DemoSetup extends Command
                 ]));
             } else {
                 $terminId = $existing->id;
+                // Demo-Termin früherer Läufe auf das aktuelle (relative) Datum setzen
+                DB::table('termine')->where('id', $terminId)->update([
+                    'start' => $terminData['start']->toDateTimeString(),
+                    'ende' => $terminData['ende']->toDateTimeString(),
+                    'updated_at' => now(),
+                ]);
             }
 
             foreach ($groups as $groupKey) {
@@ -1241,16 +1328,20 @@ class DemoSetup extends Command
     // =========================================================================
     private function createListen(User $admin): void
     {
-        // Liste 1: Elterngespräche Klasse 3b
+        // Liste 1: Elterngespräche Klasse 3b an zwei aufeinanderfolgenden Schultagen
+        // (nicht am Tag des Bastei-Ausflugs); Eintragung bis zum Vortag
+        $gespraechTag1 = $this->demoDate('elterngespraeche_3b');
+        $gespraechTag2 = $this->demoSchoolDayFrom($gespraechTag1->copy()->addDay());
+        // Listentypen wie CreateListeRequest: „termin“ (Zeitslots) bzw. „eintrag“
         $liste1 = Liste::firstOrCreate(
-            ['listenname' => 'Elterngespräche Klasse 3b – ' . Carbon::now()->addWeeks(3)->format('d.m.Y')],
+            ['listenname' => 'Elterngespräche Klasse 3b – ' . $gespraechTag1->format('d.m.Y')],
             [
-                'type' => 'time',
+                'type' => 'termin',
                 'comment' => 'Bitte tragen Sie sich in einen freien Termin ein. Die Gespräche finden im Klassenzimmer 3b statt.',
                 'besitzer' => $this->users['lehrerin']->id,
                 'visible_for_all' => false,
                 'active' => true,
-                'ende' => Carbon::now()->addWeeks(3)->addDay(),
+                'ende' => $gespraechTag1->copy()->subDay()->setTime(18, 0),
                 'duration' => 15,
                 'multiple' => false,
                 'make_new_entry' => false,
@@ -1269,7 +1360,7 @@ class DemoSetup extends Command
             ]);
         }
         // Zeitslots anlegen
-        $startDate = Carbon::now()->addWeeks(3)->setTime(14, 0);
+        $startDate = $gespraechTag1->copy()->setTime(14, 0);
         for ($i = 0; $i < 8; $i++) {
             $slotTime = $startDate->copy()->addMinutes($i * 15);
             listen_termine::firstOrCreate(
@@ -1277,7 +1368,7 @@ class DemoSetup extends Command
                 ['comment' => '', 'reserviert_fuer' => null, 'duration' => 15]
             );
         }
-        $startDate2 = Carbon::now()->addWeeks(3)->addDay()->setTime(14, 0);
+        $startDate2 = $gespraechTag2->copy()->setTime(14, 0);
         for ($i = 0; $i < 8; $i++) {
             $slotTime = $startDate2->copy()->addMinutes($i * 15);
             $lt = listen_termine::firstOrCreate(
@@ -1299,15 +1390,16 @@ class DemoSetup extends Command
         }
 
         // Liste 2: Schulfest-Helfer (mit Pflichtstunden)
+        $sommerfest = $this->demoDate('sommerfest');
         $liste2 = Liste::firstOrCreate(
-            ['listenname' => 'Helfer Sommerfest ' . Carbon::now()->year],
+            ['listenname' => 'Helfer Sommerfest ' . $sommerfest->year],
             [
-                'type' => 'simple',
-                'comment' => 'Wir suchen tatkräftige Helfer für unser Sommerfest! Jede Eintragung zählt als 3 Pflichtstunden.',
+                'type' => 'eintrag',
+                'comment' => 'Wir suchen tatkräftige Helfer für unser Sommerfest am ' . $sommerfest->format('d.m.Y') . '! Bitte tragen Sie ein, wobei Sie helfen möchten (Aufbau, Kuchenbuffet, Spiele, Abbau).',
                 'besitzer' => $this->users['elternrat']->id,
                 'visible_for_all' => true,
                 'active' => true,
-                'ende' => Carbon::now()->addMonths(2),
+                'ende' => $sommerfest->copy()->subWeek(),
                 'duration' => 0,
                 'multiple' => false,
                 'make_new_entry' => true,
@@ -1338,18 +1430,26 @@ class DemoSetup extends Command
             }
         }
 
-        // Liste 3: Reinigungsdienst
+        // Liste 3: Reinigungsdienst – freitags 15:00 Uhr (1 Stunde) an den Schultagen des
+        // laufenden Monats; sind es weniger als zwei, die des Folgemonats
+        $monat = Carbon::today()->startOfMonth();
+        $reinigungsTage = $this->demoSchoolFridaysInMonth($monat, Carbon::tomorrow());
+        if (count($reinigungsTage) < 2) {
+            $monat = $monat->copy()->addMonth();
+            $reinigungsTage = $this->demoSchoolFridaysInMonth($monat, Carbon::tomorrow());
+        }
         $liste3 = Liste::firstOrCreate(
-            ['listenname' => 'Reinigungsdienst Schulgemeinschaftsraum ' . Carbon::now()->format('M Y')],
+            ['listenname' => 'Reinigungsdienst Schulgemeinschaftsraum ' . $monat->copy()->locale('de')->translatedFormat('F Y')],
             [
-                'type' => 'simple',
+                'type' => 'termin',
                 'comment' => 'Bitte tragen Sie sich in den Reinigungsplan ein. Die Reinigung dauert ca. 1 Stunde und zählt als Pflichtstunde.',
                 'besitzer' => $this->users['sekretariat']->id,
                 'visible_for_all' => true,
                 'active' => true,
-                'ende' => Carbon::now()->endOfMonth(),
+                'ende' => ($reinigungsTage ? end($reinigungsTage)->copy() : $monat->copy()->endOfMonth())->subDay()->setTime(18, 0),
+                'duration' => 60,
                 'multiple' => false,
-                'make_new_entry' => true,
+                'make_new_entry' => false,
                 'creates_pflichtstunden' => true,
             ]
         );
@@ -1365,6 +1465,38 @@ class DemoSetup extends Command
                 ]);
             }
         }
+        // Termine: der erste ist bereits von Familie Fischer belegt, die übrigen sind frei
+        foreach (array_values($reinigungsTage) as $i => $tag) {
+            listen_termine::firstOrCreate(
+                ['listen_id' => $liste3->id, 'termin' => $tag->copy()->setTime(15, 0)],
+                [
+                    'comment' => 'Schlüssel im Sekretariat abholen',
+                    'reserviert_fuer' => $i === 0 ? ($this->users['fischer']->id ?? null) : null,
+                    'duration' => 60,
+                ]
+            );
+        }
+
+        // Ältere Demo-Läufe: Listentypen „time“/„simple“ auf die gültigen Typen umstellen
+        DB::table('listen')->whereIn('id', [$liste1->id, $liste3->id])->where('type', 'time')->update(['type' => 'termin']);
+        DB::table('listen')->where('id', $liste2->id)->where('type', 'simple')->update(['type' => 'eintrag']);
+    }
+
+    /**
+     * Schulfreitage eines Monats ab $from.
+     *
+     * @return list<Carbon>
+     */
+    private function demoSchoolFridaysInMonth(Carbon $monat, Carbon $from): array
+    {
+        $tage = [];
+        for ($d = $monat->copy()->startOfMonth(); $d->month === $monat->month; $d->addDay()) {
+            if ($d->isFriday() && $d->gte($from) && $this->demoIsSchoolDay($d)) {
+                $tage[] = $d->copy();
+            }
+        }
+
+        return $tage;
     }
 
     // =========================================================================
@@ -1402,12 +1534,14 @@ class DemoSetup extends Command
             'Gute Idee! Ich kenne einen lokalen Unternehmer, der vielleicht sponsern würde. Ich frage mal an.');
 
         // Elternrat-Events
+        // Gleicher Tag wie Termin „Elternratssitzung“ und Elternrat-Chat (Donnerstag, 19:30 Uhr, Lehrerzimmer)
+        $sitzung = $this->demoDate('elternrat');
         $event1 = ElternratEvent::firstOrCreate(
-            ['title' => 'Elternratssitzung – ' . Carbon::now()->addWeeks(1)->format('d.m.Y')],
+            ['title' => 'Elternratssitzung – ' . $sitzung->format('d.m.Y')],
             [
-                'description' => "Tagesordnung:\n1. Begrüßung\n2. Genehmigung des Protokolls der letzten Sitzung\n3. Verkehrssicherheit vor der Schule\n4. Planung Sommerfest\n5. Pflichtstunden-Abrechnungsstand\n6. Verschiedenes",
-                'start_time' => Carbon::now()->addWeeks(1)->setTime(19, 30),
-                'end_time' => Carbon::now()->addWeeks(1)->setTime(21, 0),
+                'description' => "Tagesordnung:\n1. Begrüßung\n2. Genehmigung des Protokolls der letzten Sitzung\n3. Verkehrssicherheit vor der Schule\n4. Ganztagsangebote im zweiten Halbjahr\n5. Stand Schulhofgestaltung\n6. Planung Sommerfest und Helferliste\n7. Verschiedenes",
+                'start_time' => $sitzung->copy()->setTime(19, 30),
+                'end_time' => $sitzung->copy()->setTime(21, 0),
                 'location' => 'Lehrerzimmer, Ev. Schulzentrum Radebeul',
                 'created_by' => $elternratUser->id,
                 'send_reminder' => true,
@@ -1419,8 +1553,8 @@ class DemoSetup extends Command
             ['title' => 'Arbeitstreffen Sommerfest-Vorbereitung'],
             [
                 'description' => 'Besprechung der Aufgabenverteilung für das Sommerfest. Bitte alle Ideen mitbringen!',
-                'start_time' => Carbon::now()->addWeeks(4)->setTime(18, 0),
-                'end_time' => Carbon::now()->addWeeks(4)->setTime(19, 30),
+                'start_time' => $this->demoDate('arbeitstreffen')->setTime(18, 0),
+                'end_time' => $this->demoDate('arbeitstreffen')->setTime(19, 30),
                 'location' => 'Schulküche',
                 'created_by' => $elternratUser->id,
                 'send_reminder' => false,
@@ -1447,7 +1581,7 @@ class DemoSetup extends Command
         // Aufgaben
         $tasks = [
             [
-                'title' => 'Protokoll der März-Sitzung schreiben',
+                'title' => 'Protokoll der letzten Sitzung schreiben',
                 'description' => 'Das Protokoll der letzten Sitzung muss bis Ende der Woche fertig sein und an alle Mitglieder verschickt werden.',
                 'assigned_to' => $this->users['mueller']->id ?? null,
                 'created_by' => $elternratUser->id,
@@ -1514,41 +1648,54 @@ class DemoSetup extends Command
     // =========================================================================
     private function createVertretungen(): void
     {
-        $tomorrow = Carbon::tomorrow();
-        $dayAfter = Carbon::now()->addDays(2);
-
-        $vertretungen = [
-            [
-                'date' => $tomorrow->toDateString(),
-                'klasse' => $this->groups['klasse_3b'] ?? null,
-                'klasse_kurzform' => '3b',
-                'stunde' => '2',
-                'altFach' => 'Mathematik',
-                'neuFach' => 'entfällt',
-                'lehrer' => 'Hoffmann',
-                'comment' => 'Frau Hoffmann ist erkrankt.',
-            ],
-            [
-                'date' => $tomorrow->toDateString(),
-                'klasse' => $this->groups['klasse_1a'] ?? null,
-                'klasse_kurzform' => '1a',
-                'stunde' => '4',
-                'altFach' => 'Sachunterricht',
-                'neuFach' => 'Deutsch',
-                'lehrer' => 'Schneider',
-                'comment' => 'Herr Schneider übernimmt die Vertretung.',
-            ],
-            [
-                'date' => $dayAfter->toDateString(),
-                'klasse' => $this->groups['klasse_2a'] ?? null,
-                'klasse_kurzform' => '2a',
-                'stunde' => '3',
-                'altFach' => 'Sport',
-                'neuFach' => 'entfällt',
-                'lehrer' => 'Weber',
-                'comment' => 'Turnhalle ist wegen Renovierungsarbeiten gesperrt.',
-            ],
+        // Gleiche Tage wie die Abwesenheiten (Demo\SeedsStundenplan::createVertretungsplanExtras):
+        // Frau Hoffmann (3b) fehlt am nächsten, Herr Berger (1a) am übernächsten Schultag.
+        // Alle ihre Stunden laut Demo-Stundenplan werden vertreten; am Fortbildungstag ist
+        // außerdem die Turnhalle gesperrt, der Sportunterricht entfällt.
+        $krank = $this->demoDate('krank');
+        $fortbildung = $this->demoDate('fortbildung');
+        $abwesend = [
+            [$krank, 'Hoffmann', false],
+            [$fortbildung, 'Berger', true],
         ];
+        $vertretungsPool = ['Schneider', 'Sommer', 'Lange', 'Krause', 'Richter'];
+
+        $vertretungen = [];
+        foreach ($abwesend as [$day, $fehlt, $turnhalleGesperrt]) {
+            $unterricht = $this->demoUnterrichtAm($day->dayOfWeekIso);
+            $vergeben = [];
+            foreach ($unterricht as $u) {
+                $sport = $u['fach'] === 'SP';
+                if ($u['lehrer'] !== $fehlt && ! ($turnhalleGesperrt && $sport)) {
+                    continue;
+                }
+                $altFach = self::DEMO_FAECHER[$u['fach']][0];
+                $row = [
+                    'date' => $day->toDateString(),
+                    'klasse' => $this->groups[self::DEMO_KLASSEN[$u['klasse']]['group']] ?? null,
+                    'klasse_kurzform' => $u['klasse'],
+                    'stunde' => (string) $u['stunde'],
+                    'altFach' => $altFach,
+                ];
+                if ($sport && $turnhalleGesperrt) {
+                    $vertretungen[] = $row + ['neuFach' => 'entfällt', 'lehrer' => null,
+                        'comment' => 'Turnhalle gesperrt – Betreuung im Hort.'];
+
+                    continue;
+                }
+                // Freie Lehrkraft: hat in dieser Stunde keinen eigenen Unterricht und vertritt noch nicht
+                $belegt = collect($unterricht)->where('stunde', $u['stunde'])->pluck('lehrer')
+                    ->merge($vergeben[$u['stunde']] ?? [])->all();
+                $ersatz = collect($vertretungsPool)->first(fn ($k) => $k !== $fehlt && ! in_array($k, $belegt, true));
+                if ($ersatz === null) {
+                    $vertretungen[] = $row + ['neuFach' => 'entfällt', 'lehrer' => null, 'comment' => 'Betreuung im Hort.'];
+
+                    continue;
+                }
+                $vergeben[$u['stunde']][] = $ersatz;
+                $vertretungen[] = $row + ['neuFach' => $altFach, 'lehrer' => $ersatz, 'comment' => null];
+            }
+        }
 
         foreach ($vertretungen as $vData) {
             $existing = DB::table('vertretungen')
@@ -1564,12 +1711,12 @@ class DemoSetup extends Command
             }
         }
 
-        // Vertretungsplan-News
+        // Vertretungsplan-News (ohne Abwesenheitsgrund)
         VertretungsplanNews::firstOrCreate(
-            ['news' => 'Hinweis: Aufgrund einer Lehrerfortbildung finden am ' . $dayAfter->format('d.m.Y') . ' einzelne Stunden nicht statt. Bitte beachten Sie die Vertretungspläne.'],
+            ['news' => 'Hinweis: Am ' . $this->demoWochentag($fortbildung, 'l, d.m.Y') . ' ist die Turnhalle gesperrt, der Sportunterricht entfällt. Bitte beachten Sie außerdem die Vertretungen.'],
             [
                 'start' => today(),
-                'end' => $dayAfter,
+                'end' => $fortbildung,
             ]
         );
     }
@@ -1644,33 +1791,37 @@ class DemoSetup extends Command
     // =========================================================================
     private function createPflichtstunden(User $admin): void
     {
-        $liste = Liste::where('listenname', 'like', 'Helfer Sommerfest%')->first();
+        // $admin ist hier die Demo-Schulleitung (siehe runSetup), kein echtes Admin-Konto.
+        // Tätigkeiten liegen auf vergangenen Schultagen; Einreichung am Abend danach,
+        // Freigabe/Ablehnung zwei Tage später (nie vor der Einreichung, nie in der Zukunft).
+        $tag = fn (int $daysAgo) => $this->demoSchoolDayFrom(Carbon::today()->subDays($daysAgo), -1);
+        $sekretariatId = $this->users['sekretariat']->id ?? $admin->id;
 
         $pflichtstundenData = [
             [
                 'user' => 'mueller',
-                'start' => Carbon::now()->subWeeks(2)->setTime(14, 0),
-                'end' => Carbon::now()->subWeeks(2)->setTime(17, 0),
-                'description' => 'Mithilfe beim Aufbau der Schulfest-Bühne',
-                'bereich' => 'Schulfest',
+                'start' => $tag(14)->setTime(14, 0),
+                'end' => $tag(14)->setTime(17, 0),
+                'description' => 'Streichen der Garderobenbänke im Hortbereich',
+                'bereich' => 'Arbeitseinsatz',
                 'approved' => true,
                 'approved_by' => $admin->id,
                 'rejected' => false,
             ],
             [
                 'user' => 'bauer',
-                'start' => Carbon::now()->subWeeks(1)->setTime(9, 0),
-                'end' => Carbon::now()->subWeeks(1)->setTime(11, 0),
+                'start' => $tag(7)->setTime(15, 0),
+                'end' => $tag(7)->setTime(16, 0),
                 'description' => 'Reinigung des Schulgemeinschaftsraums',
                 'bereich' => 'Reinigung',
                 'approved' => true,
-                'approved_by' => $this->users['sekretariat']->id ?? $admin->id,
+                'approved_by' => $sekretariatId,
                 'rejected' => false,
             ],
             [
                 'user' => 'schulz',
-                'start' => Carbon::now()->subDays(3)->setTime(17, 0),
-                'end' => Carbon::now()->subDays(3)->setTime(19, 0),
+                'start' => $tag(3)->setTime(17, 0),
+                'end' => $tag(3)->setTime(19, 0),
                 'description' => 'Teilnahme am Elternabend und Protokollführung',
                 'bereich' => 'Elternabend',
                 'approved' => false,
@@ -1679,8 +1830,8 @@ class DemoSetup extends Command
             ],
             [
                 'user' => 'fischer',
-                'start' => Carbon::now()->subWeeks(3)->setTime(8, 0),
-                'end' => Carbon::now()->subWeeks(3)->setTime(10, 0),
+                'start' => $tag(21)->setTime(8, 0),
+                'end' => $tag(21)->setTime(10, 0),
                 'description' => 'Buchsortierung in der Schulbibliothek',
                 'bereich' => 'Bibliothek',
                 'approved' => false,
@@ -1689,12 +1840,12 @@ class DemoSetup extends Command
             ],
             [
                 'user' => 'wagner',
-                'start' => Carbon::now()->subMonths(1)->setTime(9, 0),
-                'end' => Carbon::now()->subMonths(1)->setTime(12, 0),
+                'start' => $tag(30)->setTime(9, 0),
+                'end' => $tag(30)->setTime(12, 0),
                 'description' => 'Gartenarbeit auf dem Schulgelände',
                 'bereich' => 'Arbeitseinsatz',
                 'approved' => false,
-                'approved_by' => $admin->id,
+                'approved_by' => null,
                 'rejected' => true,
             ],
         ];
@@ -1709,20 +1860,26 @@ class DemoSetup extends Command
                 ->where('description', $pd['description'])
                 ->first();
             if (!$existing) {
-                Pflichtstunde::withoutGlobalScopes()->create([
+                $eingereicht = $pd['end']->copy()->setTime(20, 15)->min(now()->subHour());
+                $bearbeitet = $eingereicht->copy()->addDays(2)->setTime(10, 30)->min(now()->subMinutes(30));
+                $pflichtstunde = new Pflichtstunde();
+                $pflichtstunde->forceFill([
                     'user_id' => $user->id,
                     'start' => $pd['start'],
                     'end' => $pd['end'],
                     'description' => $pd['description'],
                     'bereich' => $pd['bereich'],
                     'approved' => $pd['approved'],
-                    'approved_at' => $pd['approved'] ? now()->subDays(1) : null,
+                    'approved_at' => $pd['approved'] ? $bearbeitet : null,
                     'approved_by' => $pd['approved_by'],
                     'rejected' => $pd['rejected'],
-                    'rejected_at' => $pd['rejected'] ? now()->subDays(1) : null,
+                    'rejected_at' => $pd['rejected'] ? $bearbeitet : null,
                     'rejected_by' => $pd['rejected'] ? $admin->id : null,
                     'rejection_reason' => $pd['rejected'] ? 'Angabe nicht ausreichend dokumentiert, bitte erneut einreichen.' : null,
                 ]);
+                $pflichtstunde->created_at = $eingereicht;
+                $pflichtstunde->updated_at = ($pd['approved'] || $pd['rejected']) ? $bearbeitet : $eingereicht;
+                $pflichtstunde->save();
             }
         }
     }
@@ -1745,6 +1902,8 @@ class DemoSetup extends Command
         } else {
             $siteId = $existingSite->id;
         }
+        // Textblöcke nur beim ersten Anlegen (sonst entstünden bei jedem Lauf neue Blöcke)
+        $createBlocks = ! $existingSite;
 
         // Site zu Gruppe zuordnen
         if (isset($this->groups['gesamtelternschaft'])) {
@@ -1758,6 +1917,10 @@ class DemoSetup extends Command
                     'group_id' => $this->groups['gesamtelternschaft'],
                 ]);
             }
+        }
+
+        if (! $createBlocks) {
+            return;
         }
 
         // Block 1: Begrüßungstext
@@ -1799,7 +1962,7 @@ class DemoSetup extends Command
 <table>
 <tr><td><strong>Adresse:</strong></td><td>Friedensstraße 10, 01445 Radebeul</td></tr>
 <tr><td><strong>Telefon:</strong></td><td>0351 / 123 456-0</td></tr>
-<tr><td><strong>E-Mail:</strong></td><td>sekretariat@ev-schulzentrum-radebeul.de</td></tr>
+<tr><td><strong>E-Mail:</strong></td><td>sekretariat@ev-schulzentrum-demo.de</td></tr>
 </table>
 <h4>Sekretariat</h4>
 <p>Mo, Di, Do, Fr: 7:30–13:00 Uhr<br>Mi: 7:30–12:00 Uhr</p>
@@ -1833,27 +1996,8 @@ class DemoSetup extends Command
     }
 
     // =========================================================================
-    // 20. Schulferien Sachsen
+    // 20. Schulferien Sachsen: createHolidays() in Demo\SeedsKalender
     // =========================================================================
-    private function createHolidays(): void
-    {
-        $year = Carbon::now()->year;
-        $holidays = [
-            ['name' => 'Winterferien', 'start' => "{$year}-02-17", 'end' => "{$year}-02-28"],
-            ['name' => 'Osterferien', 'start' => "{$year}-04-14", 'end' => "{$year}-04-25"],
-            ['name' => 'Pfingstferien', 'start' => "{$year}-06-09", 'end' => "{$year}-06-13"],
-            ['name' => 'Sommerferien', 'start' => "{$year}-06-28", 'end' => "{$year}-08-08"],
-            ['name' => 'Herbstferien', 'start' => "{$year}-10-06", 'end' => "{$year}-10-17"],
-            ['name' => 'Weihnachtsferien', 'start' => "{$year}-12-22", 'end' => ($year + 1) . '-01-02'],
-        ];
-
-        foreach ($holidays as $h) {
-            Holiday::firstOrCreate(
-                ['name' => $h['name'], 'year' => $year],
-                array_merge($h, ['year' => $year])
-            );
-        }
-    }
 
     // =========================================================================
     // 21. Arbeitsgemeinschaften
@@ -1862,6 +2006,9 @@ class DemoSetup extends Command
     {
         $managerSchuleitung = $this->users['schulleitung'] ?? $admin;
         $managerLehrer = $this->users['lehrerin'] ?? $admin;
+        // Laufzeit: laufendes Schuljahr (erster Schultag nach bis letzter Schultag vor den Sommerferien)
+        $agStart = $this->demoSchuljahrBeginn()->toDateString();
+        $agEnde = $this->demoSchuljahrEnde()->toDateString();
 
         $ags = [
             [
@@ -1870,8 +2017,8 @@ class DemoSetup extends Command
                 'weekday' => 3, // Mittwoch
                 'start_time' => '14:00',
                 'end_time' => '15:30',
-                'start_date' => Carbon::now()->startOfYear()->toDateString(),
-                'end_date' => Carbon::now()->endOfYear()->toDateString(),
+                'start_date' => $agStart,
+                'end_date' => $agEnde,
                 'max_participants' => 30,
                 'manager_id' => $managerSchuleitung->id,
                 'groups' => ['klasse_3b', 'klasse_4a'],
@@ -1882,8 +2029,8 @@ class DemoSetup extends Command
                 'weekday' => 4, // Donnerstag
                 'start_time' => '14:00',
                 'end_time' => '15:00',
-                'start_date' => Carbon::now()->startOfYear()->toDateString(),
-                'end_date' => Carbon::now()->endOfYear()->toDateString(),
+                'start_date' => $agStart,
+                'end_date' => $agEnde,
                 'max_participants' => 20,
                 'manager_id' => $managerSchuleitung->id,
                 'groups' => ['klasse_3b', 'klasse_4a'],
@@ -1894,8 +2041,8 @@ class DemoSetup extends Command
                 'weekday' => 2, // Dienstag
                 'start_time' => '13:15',
                 'end_time' => '14:00',
-                'start_date' => Carbon::now()->startOfYear()->toDateString(),
-                'end_date' => Carbon::now()->endOfYear()->toDateString(),
+                'start_date' => $agStart,
+                'end_date' => $agEnde,
                 'max_participants' => 15,
                 'manager_id' => $managerLehrer->id,
                 'groups' => ['klasse_2a', 'klasse_3b'],
@@ -1906,8 +2053,8 @@ class DemoSetup extends Command
                 'weekday' => 5, // Freitag
                 'start_time' => '13:00',
                 'end_time' => '14:00',
-                'start_date' => Carbon::now()->startOfYear()->toDateString(),
-                'end_date' => Carbon::now()->endOfYear()->toDateString(),
+                'start_date' => $agStart,
+                'end_date' => $agEnde,
                 'max_participants' => 12,
                 'manager_id' => $managerLehrer->id,
                 'groups' => ['klasse_1a', 'klasse_1b', 'klasse_2a'],
@@ -1921,6 +2068,10 @@ class DemoSetup extends Command
                 ['name' => $agData['name']],
                 $agData
             );
+            if (! $ag->wasRecentlyCreated) {
+                // Laufzeit früherer Läufe (Kalenderjahr) auf das Schuljahr setzen
+                $ag->update(['start_date' => $agStart, 'end_date' => $agEnde]);
+            }
 
             // Gruppen zuordnen
             foreach ($groupKeys as $gk) {
@@ -1969,6 +2120,20 @@ class DemoSetup extends Command
     // =========================================================================
     private function createNotifications(User $admin): void
     {
+        // URLs so, dass App\Services\Push\PushTarget::fromUrl ein Ziel ableiten kann
+        // (z. B. /post/{id}, /termine/{id}, /listen/{id}, /elternrat, /krankmeldung).
+        $postId = fn (string $header) => DB::table('posts')->where('header', $header)->value('id');
+        $terminId = fn (string $name) => DB::table('termine')->where('terminname', $name)->value('id');
+        $listeId = fn (string $like) => DB::table('listen')->where('listenname', 'like', $like)->orderByDesc('id')->value('id');
+        $url = fn (string $prefix, $id, string $fallback) => $id ? $prefix . $id : $fallback;
+
+        $ausflugPost = $postId('Schulausflug Klasse 3b – Elbsandsteingebirge');
+        $elterngespraeche = $listeId('Elterngespräche Klasse 3b%');
+        $sommerfestPost = $postId($this->demoPostTitel('sommerfest'));
+        $zoo = $terminId('Ausflug in den Zoo Dresden – Klasse 1a');
+        $reinigung = $listeId('Reinigungsdienst Schulgemeinschaftsraum%');
+        $sitzung = $this->demoDate('elternrat');
+
         $notifications = [
             [
                 'type' => 'info',
@@ -1976,7 +2141,7 @@ class DemoSetup extends Command
                 'title' => 'Neue Rückmeldung eingegangen',
                 'message' => 'Familie Koch hat auf "Schulausflug Klasse 3b – Elbsandsteingebirge" geantwortet.',
                 'icon' => 'fas fa-reply',
-                'url' => '/posts',
+                'url' => $url('/post/', $ausflugPost, '/home'),
                 'read' => false,
                 'important' => false,
             ],
@@ -1994,7 +2159,7 @@ class DemoSetup extends Command
                 'type' => 'info',
                 'user_id' => $admin->id,
                 'title' => 'Neuer Kommentar im Elternrat',
-                'message' => 'Familie Müller hat einen Kommentar zur Diskussion "Verkehrssicherheit vor der Schule" hinterlassen.',
+                'message' => 'Anna Müller hat einen Kommentar zur Diskussion "Verkehrssicherheit vor der Schule" hinterlassen.',
                 'icon' => 'fas fa-comments',
                 'url' => '/elternrat',
                 'read' => false,
@@ -2006,18 +2171,68 @@ class DemoSetup extends Command
                 'title' => 'Neue Eintragung in Ihrer Liste',
                 'message' => 'Familie Koch hat sich für einen Elterngesprächstermin eingetragen.',
                 'icon' => 'fas fa-list',
-                'url' => '/listen',
+                'url' => $url('/listen/', $elterngespraeche, '/listen'),
                 'read' => false,
                 'important' => false,
             ],
         ];
+
+        // Familie Müller (Konto Anna Müller): Benachrichtigungen mit auflösbarem Ziel
+        if (isset($this->users['mueller'])) {
+            $muellerId = $this->users['mueller']->id;
+            $notifications[] = [
+                'type' => 'info',
+                'user_id' => $muellerId,
+                'title' => 'Neue Nachricht: ' . $this->demoPostTitel('sommerfest'),
+                'message' => 'Die Schulleitung hat eine neue Nachricht für die Gesamtelternschaft veröffentlicht.',
+                'icon' => 'fas fa-newspaper',
+                'url' => $url('/post/', $sommerfestPost, '/home'),
+                'read' => false,
+                'important' => false,
+            ];
+            $notifications[] = [
+                'type' => 'termin',
+                'user_id' => $muellerId,
+                'title' => 'Neuer Termin: Ausflug in den Zoo Dresden',
+                'message' => 'Klasse 1a, ' . $this->demoWochentag($this->demoDate('zoo'), 'l, d.m.Y') . ', 8:15–14:00 Uhr.',
+                'icon' => 'fas fa-calendar-alt',
+                'url' => $url('/termine/', $zoo, '/termine'),
+                'read' => false,
+                'important' => false,
+            ];
+            $notifications[] = [
+                'type' => 'liste',
+                'user_id' => $muellerId,
+                'title' => 'Neue Liste: Reinigungsdienst Schulgemeinschaftsraum',
+                'message' => 'Bitte tragen Sie sich für einen Reinigungstermin (ca. 1 Stunde) ein.',
+                'icon' => 'fas fa-list',
+                'url' => $url('/listen/', $reinigung, '/listen'),
+                'read' => false,
+                'important' => false,
+            ];
+            $notifications[] = [
+                'type' => 'elternrat',
+                'user_id' => $muellerId,
+                'title' => 'Elternratssitzung am ' . $this->demoWochentag($sitzung),
+                'message' => 'Die Tagesordnung für die Sitzung um 19:30 Uhr im Lehrerzimmer ist online.',
+                'icon' => 'fas fa-users',
+                'url' => '/elternrat',
+                'read' => true,
+                'important' => false,
+            ];
+        }
+
+        // Ältere Demo-Läufe: Benachrichtigungen ohne auflösbares Ziel nachbessern
+        DB::table('notifications')->where('user_id', $admin->id)->where('title', 'Neue Rückmeldung eingegangen')
+            ->where('url', '/posts')->update(['url' => $url('/post/', $ausflugPost, '/home')]);
+        DB::table('notifications')->where('user_id', $this->users['lehrerin']->id)->where('title', 'Neue Eintragung in Ihrer Liste')
+            ->where('url', '/listen')->update(['url' => $url('/listen/', $elterngespraeche, '/listen')]);
 
         foreach ($notifications as $nData) {
             // Direkt per DB::table – verhindert WebPush-Trigger
             $exists = DB::table('notifications')
                 ->where('user_id', $nData['user_id'])
                 ->where('title', $nData['title'])
-                ->where('read', false)
                 ->exists();
             if (!$exists) {
                 DB::table('notifications')->insert(array_merge($nData, [
