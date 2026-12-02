@@ -1,9 +1,11 @@
 # Greift nur, wenn der Webserver auf den Projektordner statt auf public/ zeigt
-# (z. B. Shared Hosting mit Aufruf über …/elterninfoboard/public/).
+# (z. B. Shared Hosting oder DocumentRoot = Projektordner).
 # Empfohlen bleibt: DocumentRoot direkt auf public/ setzen.
 #
-# Öffentlich ist nur public/. Alles andere (.env, storage/, vendor/, config/ …)
-# wird gesperrt; der Aufruf des Projektordners selbst leitet nach public/ weiter.
+# Alle Anfragen werden intern nach public/ umgeschrieben. Dadurch funktionieren
+# sowohl https://domain/login als auch https://domain/…/public/login.
+# Dateien außerhalb von public/ (.env, storage/, vendor/, config/ …) sind so nie
+# erreichbar: /.env landet als public/.env beim Front-Controller (404).
 
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
@@ -12,9 +14,17 @@
 
     RewriteEngine On
 
-    RewriteRule ^public(/.*)?$ - [L]
-    RewriteRule ^$ %{REQUEST_URI}public/ [R=302,L]
-    RewriteRule ^ - [F]
+    # Schon in public/ (direkt aufgerufen oder bereits umgeschrieben)
+    RewriteRule ^public(/|$) - [L]
+
+    # Abschließenden Slash entfernen, bevor nach public/ umgeschrieben wird
+    # (sonst würde die Regel in public/.htaccess auf /public/… umleiten)
+    RewriteCond %{REQUEST_URI} ^(.+)/$
+    RewriteCond %{DOCUMENT_ROOT}/public%{REQUEST_URI} !-d
+    RewriteRule ^ %1 [R=301,L]
+
+    # Alles andere intern nach public/ weiterreichen
+    RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
 
 # Ohne mod_rewrite: nichts aus dem Projektordner ausliefern
