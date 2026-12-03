@@ -831,6 +831,8 @@ Route::middleware('auth')->group(function () {
         Route::delete('/message/{message}',                 [MessengerController::class, 'deleteMessage'])->name('messenger.delete');
         Route::post('/message/{message}/report',            [MessengerController::class, 'reportMessage'])->name('messenger.report');
         Route::post('/conversation/{conversation}/mute',    [MessengerController::class, 'toggleMute'])->name('messenger.mute');
+        Route::post('/user/{blockUser}/block',              [MessengerController::class, 'blockUser'])->name('messenger.block');
+        Route::delete('/user/{blockUser}/block',            [MessengerController::class, 'unblockUser'])->name('messenger.unblock');
         Route::get('/attachment/{message}',                 [MessengerController::class, 'serveAttachment'])->name('messenger.attachment');
     });
     Route::middleware(['password_expired', 'permission:moderate messages'])->prefix('messenger/admin')->group(function () {

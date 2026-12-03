@@ -68,7 +68,8 @@ class Conversation extends Model
 
     /**
      * Gibt einen Query aller Nachrichten zurück, die für den angegebenen User
-     * sichtbar sind (d. h. nach seinem Beitritt zur Konversation erstellt wurden).
+     * sichtbar sind (d. h. nach seinem Beitritt zur Konversation erstellt wurden
+     * und nicht von Personen stammen, die er blockiert hat).
      */
     public function messagesVisibleTo(int $userId): HasMany
     {
@@ -79,7 +80,30 @@ class Conversation extends Model
             $query->where('created_at', '>=', $pivot->joined_at);
         }
 
+        $blocked = MessengerBlock::blockedIds($userId);
+        if ($blocked !== []) {
+            $query->whereNotIn('sender_id', $blocked);
+        }
+
         return $query;
+    }
+
+    /** Gesprächspartner in einem Direktchat (sonst null). */
+    public function directPartnerFor(int $userId): ?User
+    {
+        if ($this->type !== 'direct') {
+            return null;
+        }
+
+        return $this->users->firstWhere('id', '!=', $userId);
+    }
+
+    /** Direktchat, in dem eine Seite die andere blockiert hat? */
+    public function isBlockedDirectFor(int $userId): bool
+    {
+        $partner = $this->directPartnerFor($userId);
+
+        return $partner !== null && MessengerBlock::between($userId, $partner->id);
     }
 
     // ── Scopes ────────────────────────────────────────────────────
