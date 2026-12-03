@@ -24,6 +24,7 @@ class GroupMemberVisibilityTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->withoutVite();
 
         foreach (['view groups', 'edit groups', 'create own group'] as $permission) {
             Permission::findOrCreate($permission, 'web');
