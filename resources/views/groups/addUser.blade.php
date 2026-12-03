@@ -26,8 +26,10 @@
                             <tr>
                                 <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Name</th>
                                 <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">E-Mail</th>
-                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Gruppen</th>
-                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Familie</th>
+                                @can('edit groups')
+                                    <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Gruppen</th>
+                                    <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Familie</th>
+                                @endcan
                                 <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700"></th>
                             </tr>
                         </thead>
@@ -38,20 +40,25 @@
                                         {{$user->name}}
                                     </td>
                                     <td class="px-4 py-3 text-gray-600">
-                                        {{$user->email}}
+                                        {{ $user->groupContactMailFor(auth()->user()) }}
+                                        @if($user->showsAccountMailTo(auth()->user()))
+                                            <span class="block text-xs text-gray-500">(Konto-E-Mail, nicht öffentlich)</span>
+                                        @endif
                                     </td>
-                                    <td class="px-4 py-3">
-                                        <div class="flex flex-wrap gap-1">
-                                            @foreach($user->groups as $gruppe)
-                                                <span class="inline-flex items-center px-2.5 py-0.5 bg-blue-100 text-blue-700 text-xs font-medium rounded-full">
-                                                    {{$gruppe->name}}
-                                                </span>
-                                            @endforeach
-                                        </div>
-                                    </td>
-                                    <td class="px-4 py-3 text-gray-600 text-sm">
-                                        {{ $user->family?->name }}
-                                    </td>
+                                    @can('edit groups')
+                                        <td class="px-4 py-3">
+                                            <div class="flex flex-wrap gap-1">
+                                                @foreach($user->groups as $gruppe)
+                                                    <span class="inline-flex items-center px-2.5 py-0.5 bg-blue-100 text-blue-700 text-xs font-medium rounded-full">
+                                                        {{$gruppe->name}}
+                                                    </span>
+                                                @endforeach
+                                            </div>
+                                        </td>
+                                        <td class="px-4 py-3 text-gray-600 text-sm">
+                                            {{ $user->family?->name }}
+                                        </td>
+                                    @endcan
                                     <td class="px-4 py-3">
                                         <form action="{{url('groups/'.$group->id.'/addUser')}}"
                                               method="post">

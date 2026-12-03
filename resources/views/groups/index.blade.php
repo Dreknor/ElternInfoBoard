@@ -169,12 +169,16 @@
                                                 @endcan
                                             </td>
                                             <td class="px-4 py-3">
-                                                @if($user->publicMail !="")
-                                                    <a href="mailto:{{$user->publicMail}}"
+                                                @php($contactMail = $user->groupContactMailFor(auth()->user()))
+                                                @if(filled($contactMail))
+                                                    <a href="mailto:{{$contactMail}}"
                                                        class="hover:underline"
                                                        style="color: var(--color-widget-primary-from)">
-                                                        {{$user->publicMail}}
+                                                        {{$contactMail}}
                                                     </a>
+                                                    @if($user->showsAccountMailTo(auth()->user()))
+                                                        <span class="block text-xs" style="color: var(--color-text-secondary)">(Konto-E-Mail, nicht öffentlich)</span>
+                                                    @endif
                                                 @endif
                                             </td>
                                             <td class="px-4 py-3">
@@ -206,9 +210,7 @@
                         </div>
                     @else
                         <div class="space-y-4">
-                            @foreach($group->users->filter(function ($user){
-                                if ($user->publicMail !="" or $user->publicPhone !=""){ return $user; }
-                            }) as $user)
+                            @foreach($group->users as $user)
                                      <div class="border rounded-lg p-3 hover:shadow-md transition-all duration-200"
                                           style="border-color: var(--color-card-border)"
                                           onmouseover="this.style.borderColor='var(--color-widget-primary-from)'"
