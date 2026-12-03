@@ -321,6 +321,7 @@ Route::middleware('auth')->group(function () {
 
         Route::get('rueckmeldung/create/{post}/{type}', [RueckmeldungenController::class, 'create']);
         Route::put('rueckmeldung/{rueckmeldung}/update/date', [RueckmeldungenController::class, 'updateDate']);
+        Route::put('rueckmeldung/{rueckmeldung}/update/settings', [RueckmeldungenController::class, 'updateSettings']);
 
         Route::get('userrueckmeldung/{rueckmeldung}/edit/{userrueckmeldung}', [RueckmeldungenController::class, 'editUserAbfrage']);
         Route::get('userrueckmeldung/{rueckmeldung}/new', [RueckmeldungenController::class, 'createUserAbfrage']);

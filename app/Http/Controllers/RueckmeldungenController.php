@@ -80,6 +80,42 @@ class RueckmeldungenController extends Controller
     }
 
     /**
+     * Einstellungen, die auch nach ersten Rückmeldungen noch geändert werden dürfen
+     * (Antwortmodus und Verpflichtung). Die Fragen selbst bleiben gesperrt.
+     */
+    public function updateSettings(Request $request, Rueckmeldungen $rueckmeldung): RedirectResponse
+    {
+        $this->authorizePost($rueckmeldung->post);
+
+        $validated = $request->validate([
+            'scope' => ['required', 'in:person,family,child'],
+            'pflicht' => ['required', 'boolean'],
+        ]);
+
+        $oldScope = $rueckmeldung->scope ?? RueckmeldungStatusService::SCOPE_FAMILY;
+        $newScope = $validated['scope'];
+
+        $rueckmeldung->update([
+            'scope' => $newScope,
+            'pflicht' => (bool) $validated['pflicht'],
+        ]);
+
+        // Wird die Kindbindung aufgehoben, gelten bereits abgegebene Antworten
+        // künftig für die Familie bzw. Person und nicht mehr für ein bestimmtes Kind.
+        if ($oldScope === RueckmeldungStatusService::SCOPE_CHILD && $newScope !== RueckmeldungStatusService::SCOPE_CHILD) {
+            UserRueckmeldungen::query()
+                ->where('post_id', $rueckmeldung->post_id)
+                ->whereNotNull('child_id')
+                ->update(['child_id' => null]);
+        }
+
+        return redirect()->back()->with([
+            'type' => 'success',
+            'Meldung' => 'Einstellungen der Rückmeldung wurden gespeichert',
+        ]);
+    }
+
+    /**
      * @return View|RedirectResponse
      */
     public function create(Post $post, $type)
