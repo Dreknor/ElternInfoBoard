@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Themes\Contracts\ThemeInterface;
 use App\Themes\DarkTheme;
 use App\Themes\DefaultTheme;
+use App\Themes\SunTheme;
 use App\Themes\NatureTheme;
 use App\Themes\ThemeRegistry;
 use App\Themes\WarmTheme;
@@ -20,6 +21,7 @@ class ThemeRegistryTest extends TestCase
         $this->assertTrue($registry->exists('dark'));
         $this->assertTrue($registry->exists('nature'));
         $this->assertTrue($registry->exists('warm'));
+        $this->assertTrue($registry->exists('sun'));
     }
 
     public function test_get_returns_requested_theme(): void
@@ -30,6 +32,7 @@ class ThemeRegistryTest extends TestCase
         $this->assertInstanceOf(DarkTheme::class, $registry->get('dark'));
         $this->assertInstanceOf(NatureTheme::class, $registry->get('nature'));
         $this->assertInstanceOf(WarmTheme::class, $registry->get('warm'));
+        $this->assertInstanceOf(SunTheme::class, $registry->get('sun'));
     }
 
     public function test_get_falls_back_to_default_for_unknown_id(): void

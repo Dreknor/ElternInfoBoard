@@ -19,6 +19,7 @@ class ThemeRegistry
         $this->register(new NatureTheme());
         $this->register(new WarmTheme());
         $this->register(new ESZTheme());
+        $this->register(new SunTheme());
         $this->register(new LightTheme());
 
     }
