@@ -3,46 +3,46 @@
 namespace App\Themes;
 
 /**
- * Individuelles Theme für die Evangelische Oberschule Lunzenau (EOSL).
+ * Theme "Sonne": Navyblau mit Sonnengelb und Baumgrün.
  *
- * Farben aus Logo und Webauftritt der Schule:
- *  - Navy  #002255  (Schriftzug im Logo, Footer der Webseite)
- *  - Gelb  #e9dc11  (Sonne/Kreis im Logo)
- *  - Grün  #007838  (Baum im Logo, für weiße Schrift leicht abgedunkelt)
- *  - Rosa  #f2849e  (Akzentfarbe der Webseite, für weiße Schrift als #c23a5e)
+ * Grundfarben:
+ *  - Navy  #002255  (Primärfarbe)
+ *  - Gelb  #e9dc11  (Sonnengelb, nur als Fläche/Akzent)
+ *  - Grün  #007838  (Baumgrün, für weiße Schrift abgedunkelt)
+ *  - Rosa  #c23a5e  (Akzent für Badges, für weiße Schrift abgedunkelt)
  *
  * Gelb trägt keine weiße Schrift (zu wenig Kontrast) und wird deshalb nur
  * als Fläche mit Navy-Text oder als dekorativer Akzent eingesetzt.
  */
-class EOSLTheme extends AbstractTheme
+class SunTheme extends AbstractTheme
 {
     public function id(): string
     {
-        return 'eosl';
+        return 'sun';
     }
 
     public function name(): string
     {
-        return 'Ev. Oberschule Lunzenau';
+        return 'Sonne (Navy/Gelb/Grün)';
     }
 
     public function description(): string
     {
-        return 'Das individuelle Design für die Evangelische Oberschule Lunzenau – mit dem Navyblau, dem Sonnengelb und dem Baumgrün aus dem Schullogo.';
+        return 'Ein freundliches, klares Design in Navyblau mit Akzenten in Sonnengelb und Baumgrün.';
     }
 
     public function previewImage(): ?string
     {
-        return '/img/themes/preview-eosl.svg';
+        return '/img/themes/preview-sun.svg';
     }
 
     public function variables(): array
     {
         return [
-            '--color-primary'           => '#002255', // Logo Navy
+            '--color-primary'           => '#002255', // Navy
             '--color-primary-dark'      => '#001638', // Dunkleres Navy
             '--color-primary-light'     => '#e8edf6', // Sehr helles Navy
-            '--color-secondary'         => '#007838', // Logo Baumgrün
+            '--color-secondary'         => '#007838', // Baumgrün
             '--color-sidebar-bg'        => '#ffffff',
             '--color-sidebar-bg-mid'    => '#fdfcf3', // Hauch von Sonnengelb
             '--color-sidebar-border'    => '#e3e4e6',
@@ -50,7 +50,7 @@ class EOSLTheme extends AbstractTheme
             '--color-sidebar-text-muted'=> '#6b7280',
             '--color-sidebar-footer-bg' => '#fdfcf3',
             '--color-sidebar-footer-border' => '#e3e4e6',
-            '--color-sidebar-logo-bg'   => '#002255', // Navy wie der Footer der Webseite
+            '--color-sidebar-logo-bg'   => '#002255', // Navy
             '--color-sidebar-logo-border' => '#001638',
             '--color-sidebar-active-bg' => '#002255', // Navy
             '--color-sidebar-hover-bg'  => '#f7f1a8', // Helles Sonnengelb
@@ -75,7 +75,7 @@ class EOSLTheme extends AbstractTheme
             '--color-input-border'      => '#d1d5db',
             '--color-input-placeholder' => '#9ca3af',
             '--color-avatar-bg'         => '#002255', // Navy
-            '--color-badge-bg'          => '#c23a5e', // Rosa der Webseite, abgedunkelt
+            '--color-badge-bg'          => '#c23a5e', // Rosa, abgedunkelt
             '--border-radius-base'      => '0.5rem',
             '--font-family-base'        => "'Inter', ui-sans-serif, system-ui, sans-serif",
             '--app-bg'                  => '#f4f5f8',
@@ -90,7 +90,7 @@ class EOSLTheme extends AbstractTheme
             '--color-card-a-bg'         => '#ffffff',
             '--color-card-a-btn-bg'     => '#002255',
             '--color-card-a-btn-text'   => '#ffffff',
-            '--color-badge-termin-bg'   => '#fff1a1', // Logo-Sonnengelb (Pills in Listenkarten)
+            '--color-badge-termin-bg'   => '#fff1a1', // Sonnengelb (Pills in Listenkarten)
             '--color-badge-termin-text' => '#002255',
 
             // === LISTE TYP B: "Eintragungen" (aktuell nur in der Design-Vorschau genutzt) ===
@@ -116,12 +116,12 @@ class EOSLTheme extends AbstractTheme
             '--color-widget-primary-from'    => '#002255',
             '--color-widget-primary-to'      => '#0a3370',
             '--color-widget-primary-border'  => '#001638',
-            // Erfolg (Logo-Grün) – Termine, CheckIn, Terminlisten
+            // Erfolg (Baumgrün) – Termine, CheckIn, Terminlisten
             '--color-widget-success-from'    => '#007838',
             '--color-widget-success-to'      => '#006b31',
             '--color-widget-success-border'  => '#005226',
             '--color-widget-success-accent'  => '#15944c',
-            // Akzent (Rosa der Webseite) – Statistiken / Rückmeldungen
+            // Akzent (Rosa) – Statistiken / Rückmeldungen
             '--color-widget-accent-from'     => '#c23a5e',
             '--color-widget-accent-to'       => '#a32c4d',
             '--color-widget-accent-border'   => '#82213c',
