@@ -24,7 +24,6 @@ use App\Model\Notification;
 use App\Model\Pflichtstunde;
 use App\Model\Poll;
 use App\Model\Poll_Option;
-use App\Model\Poll_Votes;
 use App\Model\Post;
 use App\Model\ReadReceipts;
 use App\Model\Reinigung;
@@ -1105,13 +1104,13 @@ class DemoSetup extends Command
         $opt2 = Poll_Option::firstOrCreate(['poll_id' => $poll->id, 'option' => '10–20 €']);
         $opt3 = Poll_Option::firstOrCreate(['poll_id' => $poll->id, 'option' => 'mehr als 20 €']);
         $opt4 = Poll_Option::firstOrCreate(['poll_id' => $poll->id, 'option' => 'Ich kann leider nicht spenden']);
-        // Demo-Stimmen
-        foreach (['mueller' => $opt1->id, 'schulz' => $opt2->id, 'bauer' => $opt2->id] as $pk => $optId) {
-            if (isset($this->users[$pk])) {
-                Poll_Votes::firstOrCreate([
-                    'poll_id' => $poll->id,
-                    'author_id' => $this->users[$pk]->id,
-                ]);
+        // Demo-Stimmen über den PollService, damit Stimmen und Zähler (votes_count) zusammenpassen.
+        // Die Demo-Elternkonten (mueller, schulz) stimmen bewusst nicht ab – Prüfer sollen abstimmen können (M-6).
+        \App\Services\PollService::ensureQuestions($poll);
+        $questionId = $poll->questions()->value('id');
+        foreach (['bauer' => $opt2->id, 'fischer' => $opt1->id, 'koch' => $opt2->id] as $pk => $optId) {
+            if (isset($this->users[$pk]) && ! $poll->hasVoted($this->users[$pk]->id)) {
+                app(\App\Services\PollService::class)->vote($poll, $this->users[$pk], [$questionId => [$optId]]);
             }
         }
     }
