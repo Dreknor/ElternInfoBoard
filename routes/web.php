@@ -104,6 +104,11 @@ Route::get('app/datenschutz', fn () => view('app.datenschutz', [
     'publisher' => str_replace('\n', "\n", (string) config('services.app.privacy_publisher')),
     'contact' => str_replace('\n', "\n", (string) config('services.app.privacy_contact')),
 ]))->name('app.privacy');
+// Eltern-App: öffentliche Hilfe- und Kontaktseite (Support-URL für Play Store / App Store)
+Route::get('app/support', fn () => view('app.support', [
+    'publisher' => str_replace('\n', "\n", (string) config('services.app.privacy_publisher')),
+    'contact' => str_replace('\n', "\n", (string) config('services.app.privacy_contact')),
+]))->name('app.support');
 // E-Mail-Zusammenfassung abbestellen (Link/List-Unsubscribe in der Mail, ohne Anmeldung, signierte URL).
 // POST ist von der CSRF-Prüfung ausgenommen (bootstrap/app.php), damit One-Click der Mailprogramme funktioniert.
 Route::middleware(['signed', 'throttle:30,1'])->group(function () {
