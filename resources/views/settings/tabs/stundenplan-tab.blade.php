@@ -59,7 +59,7 @@
                 <label class="label-control w-100">
                     API Import-URL
                     <input type="text" class="form-control" readonly
-                           value="{{ $stundenplanSettings->import_api_url }}"
+                           value="{{ url('/api/stundenplan/import') }}?key={YOUR_API_KEY}"
                            onclick="this.select()">
                 </label>
             </div>
