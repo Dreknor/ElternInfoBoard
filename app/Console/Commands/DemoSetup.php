@@ -846,7 +846,13 @@ class DemoSetup extends Command
 
         // Prüfen ob disease_id-Spalte existiert (ältere Installationen ohne Migration)
         $hasDiseaseId = \Illuminate\Support\Facades\Schema::hasColumn('krankmeldungen', 'disease_id');
-        $disease = $hasDiseaseId ? Disease::first() : null;
+        // Passend zum Text („Fieber und Halsschmerzen“, „Erkältung“), nicht irgendeine erste Krankheit
+        $disease = $hasDiseaseId ? Disease::firstOrCreate(['name' => 'Erkältung / grippaler Infekt'], [
+            'reporting' => false,
+            'wiederzulassung_durch' => 'Eltern',
+            'wiederzulassung_wann' => '24 Stunden nach Abklingen der Symptome',
+            'aushang_dauer' => 0,
+        ]) : null;
 
         $krankmeldung1 = [
             'name' => 'Paul Koch',
@@ -941,7 +947,7 @@ class DemoSetup extends Command
 
         // Post 1: Willkommen – an alle
         $post1 = Post::firstOrCreate(
-            ['header' => 'Willkommen im neuen Schuljahr 2025/26'],
+            ['header' => 'Willkommen im neuen Schuljahr ' . $this->schoolYearLabel()],
             [
                 'news' => '<p>Liebe Eltern und Sorgeberechtigte,</p><p>wir begrüßen Sie herzlich zum neuen Schuljahr am <strong>Evangelischen Schulzentrum Radebeul</strong>! Wir freuen uns auf eine gemeinsame Zeit voller Lernen, Lachen und Wachsen.</p><p>Über dieses Portal erhalten Sie alle wichtigen Informationen zu Ihrem Kind, können Krankmeldungen absenden, Termine einsehen und vieles mehr.</p><p>Bei Fragen steht Ihnen unser Sekretariat gerne zur Verfügung.</p><p>Herzliche Grüße<br>Die Schulleitung</p>',
                 'released' => true,
@@ -974,7 +980,7 @@ class DemoSetup extends Command
             [
                 'empfaenger' => $lehrerinId,
                 'ende' => Carbon::now()->addWeeks(2),
-                'text' => 'Nimmt ihr Kind am Ausflug teil?',
+                'text' => 'Nimmt Ihr Kind am Ausflug teil?',
                 'pflicht' => true,
                 'type' => 'abfrage',
                 'commentable' => false,
@@ -1017,7 +1023,7 @@ class DemoSetup extends Command
 
         // Post 4: Datenschutz – mit Lesequittung
         $post4 = Post::firstOrCreate(
-            ['header' => 'Wichtig: Datenschutzerklärung 2025/26'],
+            ['header' => 'Wichtig: Datenschutzerklärung ' . $this->schoolYearLabel()],
             [
                 'news' => '<p>Liebe Eltern,</p><p>wir haben unsere Datenschutzerklärung aktualisiert. Diese regelt, wie wir mit den personenbezogenen Daten Ihrer Kinder und Ihrer Familie umgehen.</p><p>Bitte lesen Sie die aktualisierte Datenschutzerklärung aufmerksam durch. Sie finden diese auch in der Schule zur Einsichtnahme aus.</p><p>Mit der Bestätigung dieser Nachricht bestätigen Sie, die Datenschutzerklärung zur Kenntnis genommen zu haben.</p>',
                 'released' => true,
@@ -1056,7 +1062,7 @@ class DemoSetup extends Command
 
         // Post 6: Sommerfest
         $post6 = Post::firstOrCreate(
-            ['header' => 'Einladung zum Sommerfest ' . Carbon::now()->year],
+            ['header' => 'Einladung zum Sommerfest ' . Carbon::now()->addMonths(3)->year],
             [
                 'news' => '<p>Liebe Schulgemeinschaft,</p><p>herzliche Einladung zu unserem diesjährigen <strong>Sommerfest am ' . Carbon::now()->addMonths(3)->format('d.m.Y') . ' ab 14:00 Uhr</strong> auf dem Schulgelände!</p><p>Es erwartet Sie und Ihre Kinder:</p><ul><li>Auftritte der Schulchöre und -kapelle</li><li>Kaffee, Kuchen und Grillen</li><li>Spiele und Aktivitäten für Kinder</li><li>Flohmarkt</li><li>Ausstellung der Kunstprojekte</li></ul><p>Wir freuen uns auf einen gemeinsamen Nachmittag!</p>',
                 'released' => true,
@@ -1071,9 +1077,9 @@ class DemoSetup extends Command
 
         // Post 7: Externe Angebote
         $post7 = Post::firstOrCreate(
-            ['header' => 'Musikschule Radebeul – Anmeldung für Herbstkurse'],
+            ['header' => 'Musikschule Radebeul – Anmeldung für neue Kurse'],
             [
-                'news' => '<p>Die Musikschule Radebeul bietet ab September neue Kurse für Kinder ab 5 Jahren an:</p><ul><li>Musikalische Früherziehung (5–7 Jahre)</li><li>Blockflöte Anfänger</li><li>Keyboard für Kinder</li><li>Kinderchor</li></ul><p>Anmeldungen sind bis 15. August möglich unter musikschule-radebeul.de</p>',
+                'news' => '<p>Die Musikschule Radebeul bietet ab ' . Carbon::now()->addMonths(2)->locale('de')->translatedFormat('F') . ' neue Kurse für Kinder ab 5 Jahren an:</p><ul><li>Musikalische Früherziehung (5–7 Jahre)</li><li>Blockflöte Anfänger</li><li>Keyboard für Kinder</li><li>Kinderchor</li></ul><p>Anmeldungen sind bis ' . Carbon::now()->addWeeks(5)->format('d.m.Y') . ' möglich unter musikschule-radebeul.de</p>',
                 'released' => true,
                 'archiv_ab' => Carbon::now()->addWeeks(6), // ohne Datum gelten Beiträge teils als archiviert
                 'author' => $adminId,
@@ -1108,6 +1114,14 @@ class DemoSetup extends Command
                 ]);
             }
         }
+    }
+
+    /** Aktuelles Schuljahr, z. B. „2026/27“ (Wechsel zum 1. August). */
+    private function schoolYearLabel(): string
+    {
+        $start = Carbon::now()->month >= 8 ? Carbon::now()->year : Carbon::now()->year - 1;
+
+        return $start . '/' . substr((string) ($start + 1), -2);
     }
 
     private function attachGroupToPost(Post $post, string $groupKey): void
@@ -1161,14 +1175,14 @@ class DemoSetup extends Command
             ],
             [
                 'terminname' => 'Tag der offenen Tür',
-                'start' => Carbon::now()->addMonths(1)->startOfDay(),
+                'start' => Carbon::now()->addMonths(1)->setTime(10, 0),
                 'ende' => Carbon::now()->addMonths(1)->setTime(16, 0),
                 'fullDay' => false,
                 'public' => true,
                 'groups' => ['gesamtelternschaft'],
             ],
             [
-                'terminname' => 'Pfingstferien Sachsen',
+                'terminname' => 'Projektwoche (kein regulärer Unterricht)',
                 'start' => Carbon::now()->addWeeks(7)->startOfDay(),
                 'ende' => Carbon::now()->addWeeks(8)->endOfDay(),
                 'fullDay' => true,
@@ -1300,9 +1314,9 @@ class DemoSetup extends Command
 
         // Liste 2: Schulfest-Helfer (mit Pflichtstunden)
         $liste2 = Liste::firstOrCreate(
-            ['listenname' => 'Helfer Sommerfest ' . Carbon::now()->year],
+            ['listenname' => 'Helfer Sommerfest ' . Carbon::now()->addMonths(3)->year],
             [
-                'type' => 'simple',
+                'type' => 'eintrag',
                 'comment' => 'Wir suchen tatkräftige Helfer für unser Sommerfest! Jede Eintragung zählt als 3 Pflichtstunden.',
                 'besitzer' => $this->users['elternrat']->id,
                 'visible_for_all' => true,
@@ -1340,9 +1354,9 @@ class DemoSetup extends Command
 
         // Liste 3: Reinigungsdienst
         $liste3 = Liste::firstOrCreate(
-            ['listenname' => 'Reinigungsdienst Schulgemeinschaftsraum ' . Carbon::now()->format('M Y')],
+            ['listenname' => 'Reinigungsdienst Schulgemeinschaftsraum ' . Carbon::now()->locale('de')->translatedFormat('F Y')],
             [
-                'type' => 'simple',
+                'type' => 'eintrag',
                 'comment' => 'Bitte tragen Sie sich in den Reinigungsplan ein. Die Reinigung dauert ca. 1 Stunde und zählt als Pflichtstunde.',
                 'besitzer' => $this->users['sekretariat']->id,
                 'visible_for_all' => true,
