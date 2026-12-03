@@ -43,6 +43,7 @@ class DashboardController extends Controller implements HasMiddleware
         if (auth()->user()->can('view all')) {
             $nachrichten = Post::query()
                 ->withoutForeignConfidential(auth()->user())
+                ->releasedFor(auth()->user())
                 ->select(['id', 'header', 'news', 'created_at'])
                 ->where(function ($query) {
                     $query->whereNull('archiv_ab')

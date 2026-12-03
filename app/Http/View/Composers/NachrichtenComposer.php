@@ -46,6 +46,7 @@ class NachrichtenComposer
             } else {
 
                 $Nachrichten = Post::withoutForeignConfidential($user)
+                    ->releasedFor($user)
                     ->whereDate('archiv_ab', '>', Carbon::now()->startOfDay())
                     ->where('external', 0)
                     ->orderByDesc('sticky')
