@@ -13,7 +13,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Lesestatus und Reaktionen für Messenger-Nachrichten (B-107).
+ * Lesestatus und Reaktionen für Messenger-Nachrichten (B-109).
  *
  * Gelesen = `conversation_user.last_read_at` des Empfängers liegt nach dem Sendezeitpunkt.
  * Empfänger einer Nachricht sind alle Mitglieder außer dem Absender, die zum Sendezeitpunkt

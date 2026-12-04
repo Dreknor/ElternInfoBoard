@@ -83,7 +83,7 @@ class MessengerController extends LegacyMessengerController
             $conversation->users()->updateExistingPivot($user->id, ['last_read_at' => now()]);
         }
 
-        // Lesestatus und Reaktionen (B-107)
+        // Lesestatus und Reaktionen (B-109)
         $extras = new MessageExtras($conversation, $user);
         $perMessage = $extras->forMessages($page->items());
 
@@ -198,7 +198,7 @@ class MessengerController extends LegacyMessengerController
     }
 
     /**
-     * Auf eine Nachricht reagieren (B-107). Eine Reaktion je Person; eine andere ersetzt sie.
+     * Auf eine Nachricht reagieren (B-109). Eine Reaktion je Person; eine andere ersetzt sie.
      *
      * @bodyParam reaction string required Name aus `meta.reactions.available`. Example: like
      */
@@ -223,7 +223,7 @@ class MessengerController extends LegacyMessengerController
         return response()->json(['data' => (new MessageExtras($conversation, $user))->forMessage($message)['reactions']]);
     }
 
-    /** Eigene Reaktion auf eine Nachricht entfernen (B-107). */
+    /** Eigene Reaktion auf eine Nachricht entfernen (B-109). */
     public function unreact(Request $request, Message $message): JsonResponse
     {
         $conversation = $this->reactableConversation($request, $message);
@@ -233,7 +233,7 @@ class MessengerController extends LegacyMessengerController
     }
 
     /**
-     * Wer hat gelesen bzw. reagiert (B-107).
+     * Wer hat gelesen bzw. reagiert (B-109).
      *
      * In Gruppenchats nur für Nutzer mit `moderate messages`, sonst für alle Mitglieder.
      */
@@ -328,7 +328,7 @@ class MessengerController extends LegacyMessengerController
     }
 
     /**
-     * @param  array{read: ?array, reactions: ?array}|null  $extras  Lesestatus/Reaktionen aus {@see MessageExtras} (B-107)
+     * @param  array{read: ?array, reactions: ?array}|null  $extras  Lesestatus/Reaktionen aus {@see MessageExtras} (B-109)
      */
     protected function formatMessage(Message $message, int $currentUserId, ?array $extras = null): array
     {

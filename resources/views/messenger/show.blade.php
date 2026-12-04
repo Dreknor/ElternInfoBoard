@@ -157,7 +157,7 @@
                         <p class="text-sm leading-relaxed whitespace-pre-wrap break-words">{{ $message->body }}</p>
                     </div>
 
-                    {{-- Reaktionen (B-107) --}}
+                    {{-- Reaktionen (B-109) --}}
                     @if($extra['reactions'] && count((array) $extra['reactions']['counts']))
                     <div class="flex flex-wrap gap-1 mt-1 {{ $isOwn ? 'justify-end' : 'justify-start' }}">
                         @foreach((array) $extra['reactions']['counts'] as $rName => $rCount)
@@ -188,7 +188,7 @@
                                 · <em>bearbeitet</em>
                             @endif
                         </span>
-                        {{-- Lesestatus eigener Nachrichten (B-107) --}}
+                        {{-- Lesestatus eigener Nachrichten (B-109) --}}
                         @if($extra['read'])
                             @php
                                 $allRead = $extra['read']['count'] >= $extra['read']['total'];
@@ -209,7 +209,7 @@
                             @endif
                         @endif
                         <div class="hidden group-hover:flex focus-within:flex items-center gap-1">
-                            {{-- Reagieren (B-107) --}}
+                            {{-- Reagieren (B-109) --}}
                             @if($canReact)
                             <div class="relative" x-data="{ open: false }" @click.outside="open = false">
                                 <button type="button" @click="open = !open" class="text-gray-400 transition-colors" title="Reagieren" aria-label="Reagieren"

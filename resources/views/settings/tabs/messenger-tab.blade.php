@@ -97,7 +97,7 @@
             </div>
         </div>
 
-        {{-- Lesestatus und Reaktionen (B-107) --}}
+        {{-- Lesestatus und Reaktionen (B-109) --}}
         <div class="p-3 mt-3 border rounded">
             <h6 class="font-weight-bold text-primary mb-3">
                 <i class="fas fa-check-double"></i> Lesestatus und Reaktionen

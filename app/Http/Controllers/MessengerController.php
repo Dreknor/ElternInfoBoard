@@ -76,7 +76,7 @@ class MessengerController extends Controller
 
         $display_name = $conversation->displayNameFor($user->id);
 
-        // Lesestatus und Reaktionen (B-107)
+        // Lesestatus und Reaktionen (B-109)
         $extras = new MessageExtras($conversation, $user);
         $messageExtras = $extras->forMessages($messages->items());
         $messageNames = $extras->namesForMessages($messages->items());
@@ -276,7 +276,7 @@ class MessengerController extends Controller
     }
 
     /**
-     * Reaktion setzen, ersetzen oder – bei gleicher Reaktion – entfernen (B-107).
+     * Reaktion setzen, ersetzen oder – bei gleicher Reaktion – entfernen (B-109).
      */
     public function toggleReaction(Request $request, Message $message): RedirectResponse
     {

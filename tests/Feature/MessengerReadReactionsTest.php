@@ -14,7 +14,7 @@ use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 /**
- * B-107: Lesestatus und Reaktionen im Messenger.
+ * B-109: Lesestatus und Reaktionen im Messenger.
  */
 class MessengerReadReactionsTest extends TestCase
 {

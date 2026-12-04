@@ -3,7 +3,7 @@
 use Spatie\LaravelSettings\Migrations\SettingsMigration;
 
 /**
- * Messenger: Lesestatus und Reaktionen auf Nachrichten (B-107), je durch die Schule abschaltbar.
+ * Messenger: Lesestatus und Reaktionen auf Nachrichten (B-109), je durch die Schule abschaltbar.
  */
 return new class extends SettingsMigration
 {
