@@ -6,7 +6,9 @@ use App\Http\Controllers\API\MessengerController as LegacyMessengerController;
 use App\Model\Conversation;
 use App\Model\Message;
 use App\Model\MessageReport;
+use App\Model\MessengerBlock;
 use App\Model\User;
+use App\Policies\ConversationPolicy;
 use App\Services\App\MessengerUnread;
 use App\Support\UploadGuard;
 use Illuminate\Http\JsonResponse;
@@ -29,6 +31,7 @@ class MessengerController extends LegacyMessengerController
     {
         $user = $request->user();
         $unread = MessengerUnread::perConversation($user->id);
+        $blocked = MessengerBlock::blockedIds($user->id);
 
         $conversations = Conversation::forUser($user->id)
             ->where('is_active', true)
@@ -36,17 +39,21 @@ class MessengerController extends LegacyMessengerController
             ->get()
             ->sortByDesc(fn ($c) => $c->latestMessage?->created_at ?? $c->created_at)
             ->values()
-            ->map(function (Conversation $c) use ($user, $unread) {
+            ->map(function (Conversation $c) use ($user, $unread, $blocked) {
                 $pivot = $c->users->firstWhere('id', $user->id)?->pivot;
+                $partner = $c->directPartnerFor($user->id);
+                $latestBlocked = $c->latestMessage && in_array((int) $c->latestMessage->sender_id, $blocked, true);
 
                 return [
                     'id' => $c->id,
                     'type' => $c->type,
                     'display_name' => $c->displayNameFor($user->id),
+                    'partner' => $partner ? ['id' => $partner->id, 'name' => $partner->name] : null,
+                    'blocked' => $partner !== null && in_array($partner->id, $blocked, true),
                     'unread_count' => $unread[$c->id] ?? 0,
                     'muted' => (bool) ($pivot?->muted_until && now()->lessThan($pivot->muted_until)),
                     'latest_message' => $c->latestMessage ? [
-                        'body' => $c->latestMessage->trashed() ? null : mb_strimwidth((string) $c->latestMessage->body, 0, 120, '…'),
+                        'body' => ($c->latestMessage->trashed() || $latestBlocked) ? null : mb_strimwidth((string) $c->latestMessage->body, 0, 120, '…'),
                         'sender' => $c->latestMessage->sender?->name,
                         'created_at' => $c->latestMessage->created_at?->toIso8601String(),
                     ] : null,
@@ -204,6 +211,7 @@ class MessengerController extends LegacyMessengerController
         $userIds = DB::table('group_user')->whereIn('group_id', $myGroups)->where('user_id', '!=', $user->id)->pluck('user_id')->unique();
 
         $users = User::whereIn('id', $userIds)
+            ->whereNotIn('id', MessengerBlock::relatedIds($user->id))
             ->where('is_active', true)
             ->where('messenger_discoverable', true)
             ->permission('use messenger')
@@ -221,6 +229,7 @@ class MessengerController extends LegacyMessengerController
         abort_unless($this->settings->allow_direct_messages, 403, 'Direktnachrichten sind deaktiviert.');
         $user = $request->user();
         abort_if($target->id === $user->id, 422, 'Sie können sich nicht selbst schreiben.');
+        abort_if(User::blocksBetween($user, $target), 403, ConversationPolicy::BLOCKED_MESSAGE);
 
         $shared = DB::table('group_user as a')
             ->join('group_user as b', 'a.group_id', '=', 'b.group_id')
@@ -236,6 +245,35 @@ class MessengerController extends LegacyMessengerController
         }
 
         return response()->json(['data' => ['id' => $conversation->id, 'display_name' => $target->name]], 201);
+    }
+
+    /** Von mir blockierte Personen. */
+    public function blocks(Request $request): JsonResponse
+    {
+        $users = $request->user()->blockedUsers()->orderBy('name')->get(['users.id', 'users.name']);
+
+        return response()->json(['data' => $users->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])->values()]);
+    }
+
+    /**
+     * Person blockieren (B-2): Ihre Nachrichten werden mir nicht mehr angezeigt,
+     * im Direktchat können wir uns nicht mehr schreiben. Mehrfaches Blockieren ist unschädlich.
+     */
+    public function block(Request $request, User $user): JsonResponse
+    {
+        $me = $request->user();
+        abort_if($user->id === $me->id, 422, 'Sie können sich nicht selbst blockieren.');
+        MessengerBlock::firstOrCreate(['user_id' => $me->id, 'blocked_user_id' => $user->id]);
+
+        return response()->json(['message' => 'Person blockiert.'], 201);
+    }
+
+    /** Blockierung aufheben. */
+    public function unblock(Request $request, User $user): JsonResponse
+    {
+        MessengerBlock::where('user_id', $request->user()->id)->where('blocked_user_id', $user->id)->delete();
+
+        return response()->json(['message' => 'Blockierung aufgehoben.']);
     }
 
     /** Anhang herunterladen (Token-geschützt, statt Web-Route mit Session). */

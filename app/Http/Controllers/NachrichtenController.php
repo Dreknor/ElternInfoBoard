@@ -112,6 +112,7 @@ class NachrichtenController extends Controller implements HasMiddleware
         if (auth()->user()->can('view all')) {
             $nachrichten = Post::query()
                 ->withoutForeignConfidential(auth()->user())
+                ->releasedFor(auth()->user())
                 ->where(function ($query) {
                     $query->whereNull('archiv_ab')
                         ->orWhere('archiv_ab', '>', Carbon::now());
@@ -185,6 +186,7 @@ class NachrichtenController extends Controller implements HasMiddleware
         } else {
             $Nachrichten = Post::query()
                 ->withoutForeignConfidential(auth()->user())
+                ->releasedFor(auth()->user())
                 ->where('archiv_ab', '<=', ($month->copy()->endOfMonth()->greaterThan(Carbon::now())) ? Carbon::now() : $month->copy()->endOfMonth())
                 ->where('archiv_ab', '>', $month->copy()->startOfMonth())
                 ->orderByDesc('updated_at')
@@ -1221,9 +1223,7 @@ class NachrichtenController extends Controller implements HasMiddleware
         $user = auth()->user();
 
         // Zugriffscheck
-        $canAccess = ($user->can('view all') && ! $post->isHiddenFrom($user))
-            || ($post->released == 1 && $post->hasRecipient($user))
-            || $user->id === $post->author;
+        $canAccess = $user->can('view', $post);
 
         if (! $canAccess) {
             return redirect()->back()->with([

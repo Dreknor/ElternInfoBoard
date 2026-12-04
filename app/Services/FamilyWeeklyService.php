@@ -65,8 +65,7 @@ class FamilyWeeklyService
                 'holidays'   => $holidays,
                 'week_start' => $weekStart,
                 'week_end'   => $weekEnd,
-                'week_label' => 'KW ' . $weekStart->isoWeek() . ': ' .
-                                $weekStart->format('d.') . '–' . $weekEnd->translatedFormat('d. F Y'),
+                'week_label' => self::weekLabel($weekStart, $weekEnd),
             ];
         });
     }
@@ -286,9 +285,24 @@ class FamilyWeeklyService
             'holidays'   => collect(),
             'week_start' => $weekStart,
             'week_end'   => $weekEnd,
-            'week_label' => 'KW ' . $weekStart->isoWeek() . ': ' .
-                            $weekStart->format('d.') . '–' . $weekEnd->translatedFormat('d. F Y'),
+            'week_label' => self::weekLabel($weekStart, $weekEnd),
         ];
     }
-}
 
+    /**
+     * „KW 49: 07.–11. Dezember 2026“; bei Monatswechsel „KW 49: 30. November – 4. Dezember 2026“
+     * und bei Jahreswechsel mit beiden Jahreszahlen (N-5).
+     */
+    public static function weekLabel(Carbon $weekStart, Carbon $weekEnd): string
+    {
+        if ($weekStart->isSameMonth($weekEnd)) {
+            $range = $weekStart->format('d.') . '–' . $weekEnd->translatedFormat('d. F Y');
+        } elseif ($weekStart->year === $weekEnd->year) {
+            $range = $weekStart->translatedFormat('j. F') . ' – ' . $weekEnd->translatedFormat('j. F Y');
+        } else {
+            $range = $weekStart->translatedFormat('j. F Y') . ' – ' . $weekEnd->translatedFormat('j. F Y');
+        }
+
+        return 'KW ' . $weekStart->isoWeek() . ': ' . $range;
+    }
+}

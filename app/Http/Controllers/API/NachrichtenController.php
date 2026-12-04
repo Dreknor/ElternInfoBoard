@@ -137,6 +137,7 @@ class NachrichtenController extends Controller
         if ($user->hasPermissionTo('view all', 'web')) {
             $nachrichten = Post::query()
                 ->withoutForeignConfidential($user)
+                ->releasedFor($user)
                 ->whereDate('archiv_ab', '>', Carbon::now()->startOfDay())
                 ->orderByDesc('sticky')
                 ->orderByDesc('updated_at')
@@ -592,14 +593,13 @@ class NachrichtenController extends Controller
                 'message' => 'Sie haben keine Berechtigung für diesen Beitrag'
             ], 403);
         }
-        if (! $user->hasPermissionTo('view all', 'web')) {
-            if (! $post->hasRecipient($user)) {
-                return response()->json([
-                    'success' => false,
-                    'error' => 'User not allowed',
-                    'message' => 'Sie haben keine Berechtigung für diesen Beitrag'
-                ], 403);
-            }
+        // PostPolicy: nicht freigegebene Beiträge nur für Autor und Bearbeiter (H-4)
+        if ($user->cannot('view', $post)) {
+            return response()->json([
+                'success' => false,
+                'error' => 'User not allowed',
+                'message' => 'Sie haben keine Berechtigung für diesen Beitrag'
+            ], 403);
         }
 
         // Load only necessary relations with user-specific filtering

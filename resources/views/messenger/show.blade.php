@@ -64,6 +64,22 @@
                 {{ $isMuted ? 'Stummgeschaltet' : 'Stummschalten' }}
             </button>
         </form>
+        {{-- Blockieren / Freigeben (nur Direktchats, B-2) --}}
+        @if($partner && ! $conversation->isStudentChat())
+            <form action="{{ route($partnerBlocked ? 'messenger.unblock' : 'messenger.block', $partner->id) }}" method="POST"
+                  @unless($partnerBlocked) onsubmit="return confirm({{ \Illuminate\Support\Js::from($partner->name.' blockieren? Sie sehen dann keine Nachrichten dieser Person mehr und können sich gegenseitig nicht mehr schreiben.') }});" @endunless>
+                @csrf
+                @if($partnerBlocked)
+                    @method('DELETE')
+                @endif
+                <button type="submit"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors
+                            {{ $partnerBlocked ? 'bg-gray-100 text-gray-600 hover:bg-gray-200' : 'bg-red-50 text-red-700 hover:bg-red-100' }}">
+                    <i class="fas {{ $partnerBlocked ? 'fa-unlock' : 'fa-ban' }}"></i>
+                    {{ $partnerBlocked ? 'Freigeben' : 'Blockieren' }}
+                </button>
+            </form>
+        @endif
     </div>
 
     <!-- Nachrichtenverlauf -->
@@ -211,6 +227,9 @@
 
         {{-- Eingabefeld --}}
         <div class="border-t border-gray-200 p-3">
+            @if($directBlocked)
+            <p class="text-sm text-gray-500 italic">{{ \App\Policies\ConversationPolicy::BLOCKED_MESSAGE }}</p>
+            @else
             <form action="{{ route('messenger.send', $conversation) }}" method="POST"
                   enctype="multipart/form-data" id="messageForm">
                 @csrf
@@ -250,6 +269,7 @@
                 </div>
                 <p id="fileLabel" class="text-xs text-gray-500 mt-1 truncate"></p>
             </form>
+            @endif
         </div>
     </div>
 </div>
