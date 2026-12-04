@@ -92,16 +92,19 @@ class MessageExtras
      * Lesestatus und Reaktionen je Nachricht.
      *
      * @param  iterable<Message>  $messages
-     * @return array<int, array{read: ?array{count: int, total: int}, reactions: ?array{counts: array<string, int>, mine: ?string}}>
+     * @return array<int, array{can_message: bool, read: ?array{count: int, total: int}, reactions: ?array{counts: array<string, int>, mine: ?string}}>
      */
     public function forMessages(iterable $messages): array
     {
         $messages = collect($messages);
         $reactionRows = $this->reactionsEnabled() ? $this->reactionRows($messages->pluck('id')) : collect();
 
+        $reachable = array_flip($this->reachable($messages->pluck('sender_id')));
+
         $result = [];
         foreach ($messages as $m) {
             $result[$m->id] = [
+                'can_message' => isset($reachable[$m->sender_id]),
                 'read' => $this->readStatus($m),
                 'reactions' => $this->reactionsEnabled() ? $this->summarize($reactionRows->get($m->id, collect())) : null,
             ];
@@ -128,12 +131,17 @@ class MessageExtras
 
         $ids = $recipients->pluck('user_id')->merge($reactions->pluck('responder_id'))->unique()->all();
         $names = User::withoutGlobalScope(ExcludeStudentAccounts::class)->whereIn('id', $ids)->pluck('name', 'id');
+        $reachable = array_flip($this->reachable(collect($ids)));
 
         $readBy = [];
         $unreadBy = [];
         if ($this->readReceiptsEnabled()) {
             foreach ($recipients as $r) {
-                $entry = ['id' => (int) $r->user_id, 'name' => (string) ($names[$r->user_id] ?? 'Unbekannt')];
+                $entry = [
+                    'id' => (int) $r->user_id,
+                    'name' => (string) ($names[$r->user_id] ?? 'Unbekannt'),
+                    'can_message' => isset($reachable[$r->user_id]),
+                ];
                 if ($this->hasRead($r, $message)) {
                     $readBy[] = $entry + ['read_at' => Carbon::parse($r->last_read_at)->toIso8601String()];
                 } else {
@@ -151,6 +159,7 @@ class MessageExtras
                 ->map(fn ($row) => [
                     'id' => (int) $row->responder_id,
                     'name' => (string) ($names[$row->responder_id] ?? 'Unbekannt'),
+                    'can_message' => isset($reachable[$row->responder_id]),
                     'reaction' => $row->name,
                 ])
                 ->sortBy('name')->values()->all(),
@@ -189,6 +198,39 @@ class MessageExtras
         }
 
         return $result;
+    }
+
+    /**
+     * Wen darf der Betrachter aus diesem Chat heraus direkt anschreiben? Nur aus Gruppenchats
+     * (im Direkt-/Schülerchat ist man schon im richtigen Chat), nach denselben Regeln wie
+     * `startDirect`: Direktnachrichten erlaubt, gemeinsame Gruppe, auffindbar, Recht `use messenger`.
+     *
+     * @return list<int>
+     */
+    public function reachable(Collection $userIds): array
+    {
+        if ($this->conversation->type !== 'group' || ! $this->settings->allow_direct_messages) {
+            return [];
+        }
+        $ids = $userIds->filter()->map(fn ($id) => (int) $id)->reject(fn ($id) => $id === $this->viewer->id)->unique()->values();
+        if ($ids->isEmpty()) {
+            return [];
+        }
+        $shared = DB::table('group_user as a')
+            ->join('group_user as b', 'a.group_id', '=', 'b.group_id')
+            ->where('a.user_id', $this->viewer->id)
+            ->whereIn('b.user_id', $ids)
+            ->distinct()->pluck('b.user_id');
+        if ($shared->isEmpty()) {
+            return [];
+        }
+
+        // Standard-Scope von User schließt Schülerkonten aus
+        return User::whereIn('id', $shared)
+            ->where('is_active', true)
+            ->where('messenger_discoverable', true)
+            ->permission('use messenger')
+            ->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 
     /** Lesestatus nur für eigene Nachrichten des Betrachters. */

@@ -342,7 +342,8 @@ class MessengerController extends LegacyMessengerController
             'editable' => $message->sender_id === $currentUserId && $message->created_at?->diffInMinutes(now()) <= 15,
             'edited_at' => $message->edited_at?->toIso8601String(),
             'created_at' => $message->created_at?->toIso8601String(),
-            'sender' => ['id' => $message->sender?->id, 'name' => $message->sender?->name],
+            // can_message: Name antippen öffnet den Direktchat (nur in Gruppenchats, wenn erlaubt)
+            'sender' => ['id' => $message->sender?->id, 'name' => $message->sender?->name, 'can_message' => (bool) ($extras['can_message'] ?? false)],
             'reply_to' => $message->replyTo ? [
                 'id' => $message->replyTo->id,
                 'body' => $message->replyTo->trashed() ? '[gelöscht]' : mb_substr((string) $message->replyTo->body, 0, 100),

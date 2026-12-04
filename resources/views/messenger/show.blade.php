@@ -82,7 +82,7 @@
             @forelse($messages->reverse() as $message)
             @php
                 $isOwn = $message->sender_id === auth()->id();
-                $extra = $messageExtras[$message->id] ?? ['read' => null, 'reactions' => null];
+                $extra = $messageExtras[$message->id] ?? ['can_message' => false, 'read' => null, 'reactions' => null];
                 $names = $messageNames[$message->id] ?? ['read' => [], 'reactions' => []];
                 $canReact = $extrasMeta['reactions']['enabled'] && $conversation->is_active;
             @endphp
@@ -90,7 +90,15 @@
                 <div class="max-w-xs lg:max-w-md xl:max-w-lg">
                     {{-- Absender (nur bei fremden Nachrichten) --}}
                     @unless($isOwn)
+                    @if(($extra['can_message'] ?? false) && $message->sender)
+                    <form action="{{ route('messenger.direct', $message->sender) }}" method="POST" class="mb-1 ml-2">
+                        @csrf
+                        <button type="submit" class="text-xs text-gray-500 hover:underline"
+                                title="Direktnachricht an {{ $message->sender->name }}">{{ $message->sender->name }}</button>
+                    </form>
+                    @else
                     <p class="text-xs text-gray-500 mb-1 ml-2">{{ $message->sender?->name }}</p>
+                    @endif
                     @endunless
 
                     {{-- Antwort-Vorschau --}}

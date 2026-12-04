@@ -124,7 +124,7 @@ class MessengerReadReactionsTest extends TestCase
         $res = $this->getJson("/api/v1/messenger/messages/{$m->id}/details")->assertOk();
         $this->assertSame([$this->parentB->name], array_column($res->json('data.read_by'), 'name'));
         $this->assertSame([$this->staff->name], array_column($res->json('data.unread_by'), 'name'));
-        $this->assertSame([['id' => $this->parentA->id, 'name' => $this->parentA->name, 'reaction' => 'like']], $res->json('data.reactions'));
+        $this->assertSame([['id' => $this->parentA->id, 'name' => $this->parentA->name, 'can_message' => false, 'reaction' => 'like']], $res->json('data.reactions'));
 
         // Kein Mitglied → kein Zugriff, auch nicht als Moderator
         $other = User::factory()->create(['password_changed_at' => now()]);
@@ -247,5 +247,44 @@ class MessengerReadReactionsTest extends TestCase
                 // Gleiche Reaktion erneut → entfernt
         $this->actingAs($this->parentB)->post(route('messenger.react', $m), ['reaction' => 'haha']);
         $this->assertSame(0, DB::table('reactables')->count());
+    }
+
+    private function sharedGroup(User ...$users): void
+    {
+        $groupId = DB::table('groups')->insertGetId(['name' => 'Klasse 3a', 'created_at' => now(), 'updated_at' => now()]);
+        foreach ($users as $u) {
+            DB::table('group_user')->insert(['group_id' => $groupId, 'user_id' => $u->id]);
+        }
+    }
+
+    #[Test]
+    public function sender_name_can_open_direct_chat_in_groups(): void
+    {
+        $this->sharedGroup($this->parentA, $this->parentB, $this->staff);
+        $this->parentB->update(['messenger_discoverable' => true]);
+        $this->staff->update(['messenger_discoverable' => false]);
+        $conv = $this->conversation('group', $this->parentA, $this->parentB, $this->staff, $this->parentC);
+        $fromB = $this->message($conv, $this->parentB, 'B');
+        $fromStaff = $this->message($conv, $this->staff, 'Staff');
+        $fromC = $this->message($conv, $this->parentC, 'C'); // keine gemeinsame Gruppe
+        $mine = $this->message($conv, $this->parentA, 'A');
+
+        Sanctum::actingAs($this->parentA);
+        $byId = collect($this->getJson("/api/v1/messenger/conversations/{$conv->id}/messages")->assertOk()->json('data'))->keyBy('id');
+        $this->assertTrue($byId[$fromB->id]['sender']['can_message']);
+        $this->assertFalse($byId[$fromStaff->id]['sender']['can_message']);
+        $this->assertFalse($byId[$fromC->id]['sender']['can_message']);
+        $this->assertFalse($byId[$mine->id]['sender']['can_message']);
+
+        // Im Direktchat nie (man ist schon dort)
+        $direct = $this->conversation('direct', $this->parentA, $this->parentB);
+        $m = $this->message($direct, $this->parentB, 'Hi');
+        $this->assertFalse($this->getJson("/api/v1/messenger/conversations/{$direct->id}/messages")->json('data.0.sender.can_message'));
+
+        // Abgeschaltete Direktnachrichten
+        $settings = app(MessengerSetting::class);
+        $settings->allow_direct_messages = false;
+        $settings->save();
+        $this->assertFalse(collect($this->getJson("/api/v1/messenger/conversations/{$conv->id}/messages")->json('data'))->firstWhere('id', $fromB->id)['sender']['can_message']);
     }
 }
