@@ -357,8 +357,8 @@
                                             @endif
                                         </span>
                                         <div x-show="showEdit" x-cloak class="space-y-2">
-                                            <input type="datetime-local" x-model="editData.start" class="ea-input px-2 py-1 text-xs">
-                                            <input type="datetime-local" x-model="editData.end" class="ea-input px-2 py-1 text-xs">
+                                            <input type="datetime-local" min="2000-01-01T00:00" max="{{ now()->endOfDay()->format('Y-m-d\TH:i') }}" x-model="editData.start" class="ea-input px-2 py-1 text-xs">
+                                            <input type="datetime-local" min="2000-01-01T00:00" max="{{ now()->endOfDay()->format('Y-m-d\TH:i') }}" x-model="editData.end" class="ea-input px-2 py-1 text-xs">
                                         </div>
                                     </td>
                                     <td class="px-4 py-3 text-sm ea-text font-medium">
@@ -554,7 +554,7 @@
                                 <i class="fas fa-calendar-day mr-1" style="color: var(--color-primary)"></i>
                                 Startdatum und -uhrzeit
                             </label>
-                            <input type="datetime-local"
+                            <input type="datetime-local" min="2000-01-01T00:00" max="{{ now()->endOfDay()->format('Y-m-d\TH:i') }}"
                                    class="ea-input px-4 py-2 @error('start') ea-input-invalid @enderror"
                                    id="start"
                                    name="start"
@@ -570,7 +570,7 @@
                                 <i class="fas fa-calendar-check mr-1" style="color: var(--color-primary)"></i>
                                 Enddatum und -uhrzeit
                             </label>
-                            <input type="datetime-local"
+                            <input type="datetime-local" min="2000-01-01T00:00" max="{{ now()->endOfDay()->format('Y-m-d\TH:i') }}"
                                    class="ea-input px-4 py-2 @error('end') ea-input-invalid @enderror"
                                    id="end"
                                    name="end"
