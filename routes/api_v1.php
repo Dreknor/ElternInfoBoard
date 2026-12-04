@@ -146,6 +146,9 @@ Route::middleware(['auth:sanctum', 'api.active', 'api.password', 'idempotency', 
         Route::put('messages/{message}', [MessengerController::class, 'update'])->name('update');
         Route::delete('messages/{message}', [MessengerController::class, 'destroy'])->name('destroy');
         Route::post('messages/{message}/report', [MessengerController::class, 'report'])->name('report');
+        Route::post('messages/{message}/reactions', [MessengerController::class, 'react'])->middleware('throttle:60,1')->name('react');
+        Route::delete('messages/{message}/reactions', [MessengerController::class, 'unreact'])->middleware('throttle:60,1')->name('unreact');
+        Route::get('messages/{message}/details', [MessengerController::class, 'details'])->name('details');
         Route::get('messages/{message}/attachment', [MessengerController::class, 'attachment'])->name('attachment');
         Route::post('conversations/{conversation}/close-student-chat', [\App\Http\Controllers\Students\TeacherStudentChatController::class, 'apiClose'])->middleware('student.messenger')->name('close-student-chat');
     });

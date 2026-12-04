@@ -80,7 +80,12 @@
             @endif
 
             @forelse($messages->reverse() as $message)
-            @php $isOwn = $message->sender_id === auth()->id(); @endphp
+            @php
+                $isOwn = $message->sender_id === auth()->id();
+                $extra = $messageExtras[$message->id] ?? ['read' => null, 'reactions' => null];
+                $names = $messageNames[$message->id] ?? ['read' => [], 'reactions' => []];
+                $canReact = $extrasMeta['reactions']['enabled'] && $conversation->is_active;
+            @endphp
             <div class="flex {{ $isOwn ? 'justify-end' : 'justify-start' }} group" id="msg-{{ $message->id }}">
                 <div class="max-w-xs lg:max-w-md xl:max-w-lg">
                     {{-- Absender (nur bei fremden Nachrichten) --}}
@@ -144,6 +149,29 @@
                         <p class="text-sm leading-relaxed whitespace-pre-wrap break-words">{{ $message->body }}</p>
                     </div>
 
+                    {{-- Reaktionen (B-107) --}}
+                    @if($extra['reactions'] && count((array) $extra['reactions']['counts']))
+                    <div class="flex flex-wrap gap-1 mt-1 {{ $isOwn ? 'justify-end' : 'justify-start' }}">
+                        @foreach((array) $extra['reactions']['counts'] as $rName => $rCount)
+                        @php
+                            $isMine = $extra['reactions']['mine'] === $rName;
+                            $who = $names['reactions'][$rName] ?? [];
+                        @endphp
+                        <form action="{{ route('messenger.react', $message) }}" method="POST" class="inline">
+                            @csrf
+                            <input type="hidden" name="reaction" value="{{ $rName }}">
+                            <button type="submit" @disabled(! $canReact)
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-xs {{ $isMine ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white' }}"
+                                    title="{{ $who ? implode(', ', $who) : (\App\Services\App\MessageExtras::LABEL[$rName] ?? $rName) }}{{ $isMine ? ' – erneut klicken zum Entfernen' : '' }}"
+                                    aria-label="{{ (\App\Services\App\MessageExtras::LABEL[$rName] ?? $rName) }}: {{ $rCount }}{{ $isMine ? ', Ihre Reaktion' : '' }}">
+                                <span>{{ \App\Services\App\MessageExtras::EMOJI[$rName] ?? '👍' }}</span>
+                                <span class="text-gray-700">{{ $rCount }}</span>
+                            </button>
+                        </form>
+                        @endforeach
+                    </div>
+                    @endif
+
                     {{-- Zeitstempel & Aktionen --}}
                     <div class="flex items-center gap-2 mt-1 {{ $isOwn ? 'justify-end' : 'justify-start' }}">
                         <span class="text-[10px] text-gray-400">
@@ -152,7 +180,47 @@
                                 · <em>bearbeitet</em>
                             @endif
                         </span>
-                        <div class="hidden group-hover:flex items-center gap-1">
+                        {{-- Lesestatus eigener Nachrichten (B-107) --}}
+                        @if($extra['read'])
+                            @php
+                                $allRead = $extra['read']['count'] >= $extra['read']['total'];
+                                $readTitle = $names['read'] ? 'Gelesen von: '.implode(', ', $names['read']) : null;
+                            @endphp
+                            @if($conversation->type === 'group')
+                                <span class="text-[10px] {{ $allRead ? 'font-semibold' : '' }} text-gray-500" @if($readTitle) title="{{ $readTitle }}" @endif>
+                                    <i class="fas {{ $extra['read']['count'] > 0 ? 'fa-check-double' : 'fa-check' }}"
+                                       @if($extra['read']['count'] > 0) style="color: var(--color-primary)" @endif aria-hidden="true"></i>
+                                    Gelesen von {{ $extra['read']['count'] }}/{{ $extra['read']['total'] }}
+                                </span>
+                            @else
+                                <span class="text-[10px]" title="{{ $allRead ? ($readTitle ?? 'Gelesen') : 'Zugestellt' }}">
+                                    <i class="fas {{ $allRead ? 'fa-check-double' : 'fa-check text-gray-400' }}"
+                                       @if($allRead) style="color: var(--color-primary)" @endif aria-hidden="true"></i>
+                                    <span class="sr-only">{{ $allRead ? 'Gelesen' : 'Zugestellt' }}</span>
+                                </span>
+                            @endif
+                        @endif
+                        <div class="hidden group-hover:flex focus-within:flex items-center gap-1">
+                            {{-- Reagieren (B-107) --}}
+                            @if($canReact)
+                            <div class="relative" x-data="{ open: false }" @click.outside="open = false">
+                                <button type="button" @click="open = !open" class="text-gray-400 transition-colors" title="Reagieren" aria-label="Reagieren"
+                                        onmouseover="this.style.color='var(--color-primary)'" onmouseout="this.style.color='#9ca3af'">
+                                    <i class="far fa-smile text-xs"></i>
+                                </button>
+                                <div x-show="open" x-cloak class="absolute z-10 bottom-full mb-1 {{ $isOwn ? 'right-0' : 'left-0' }} flex gap-1 p-1 bg-white border border-gray-200 rounded-full shadow">
+                                    @foreach($extrasMeta['reactions']['available'] as $rName)
+                                    <form action="{{ route('messenger.react', $message) }}" method="POST" class="inline">
+                                        @csrf
+                                        <input type="hidden" name="reaction" value="{{ $rName }}">
+                                        <button type="submit" class="w-7 h-7 rounded-full hover:bg-gray-100 {{ ($extra['reactions']['mine'] ?? null) === $rName ? 'bg-blue-50' : '' }}"
+                                                title="{{ \App\Services\App\MessageExtras::LABEL[$rName] ?? $rName }}"
+                                                aria-label="{{ \App\Services\App\MessageExtras::LABEL[$rName] ?? $rName }}">{{ \App\Services\App\MessageExtras::EMOJI[$rName] ?? '👍' }}</button>
+                                    </form>
+                                    @endforeach
+                                </div>
+                            </div>
+                            @endif
                             {{-- Antworten --}}
                             <button onclick="setReplyTo({{ $message->id }}, '{{ addslashes($message->sender?->name) }}', '{{ addslashes(Str::limit($message->body, 60)) }}')"
                                     class="text-gray-400 transition-colors" title="Antworten"

@@ -97,6 +97,48 @@
             </div>
         </div>
 
+        {{-- Lesestatus und Reaktionen (B-107) --}}
+        <div class="p-3 mt-3 border rounded">
+            <h6 class="font-weight-bold text-primary mb-3">
+                <i class="fas fa-check-double"></i> Lesestatus und Reaktionen
+            </h6>
+            <div class="form-row mb-3">
+                <div class="col-md-6">
+                    <div class="custom-control custom-switch">
+                        <input type="checkbox" class="custom-control-input" id="read_receipts"
+                               name="read_receipts" value="1"
+                               {{ $messengerSettings->read_receipts ? 'checked' : '' }}>
+                        <label class="custom-control-label" for="read_receipts">
+                            Lesestatus anzeigen
+                        </label>
+                    </div>
+                </div>
+                <div class="col-md-6 m-auto">
+                    <div class="small text-muted">
+                        Absender sehen, ob ihre Nachricht gelesen wurde (Direktchat: ✓/✓✓, Gruppe: „Gelesen von x/y“).
+                        Namen sehen in Gruppen nur Nutzer mit <code>moderate messages</code>.
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col-md-6">
+                    <div class="custom-control custom-switch">
+                        <input type="checkbox" class="custom-control-input" id="allow_reactions"
+                               name="allow_reactions" value="1"
+                               {{ $messengerSettings->allow_reactions ? 'checked' : '' }}>
+                        <label class="custom-control-label" for="allow_reactions">
+                            Reaktionen auf Nachrichten erlauben
+                        </label>
+                    </div>
+                </div>
+                <div class="col-md-6 m-auto">
+                    <div class="small text-muted">
+                        Eine Reaktion (z. B. 👍) je Person und Nachricht. Nicht in Schülerchats.
+                    </div>
+                </div>
+            </div>
+        </div>
+
         {{-- Moderation --}}
         <div class="p-3 mt-3 border rounded border-warning bg-warning bg-opacity-10">
             <h6 class="font-weight-bold text-warning mb-2">

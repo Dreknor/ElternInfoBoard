@@ -7,7 +7,9 @@ use App\Model\Conversation;
 use App\Model\Message;
 use App\Model\MessageReport;
 use App\Model\User;
+use App\Services\App\MessageExtras;
 use App\Services\App\MessengerUnread;
+use DevDojo\LaravelReactions\Models\Reaction;
 use App\Support\UploadGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -81,9 +83,13 @@ class MessengerController extends LegacyMessengerController
             $conversation->users()->updateExistingPivot($user->id, ['last_read_at' => now()]);
         }
 
+        // Lesestatus und Reaktionen (B-107)
+        $extras = new MessageExtras($conversation, $user);
+        $perMessage = $extras->forMessages($page->items());
+
         return response()->json([
-            'data' => collect($page->items())->map(fn (Message $m) => $this->formatMessage($m, $user->id))->all(),
-            'meta' => ['next_cursor' => $page->nextCursor()?->encode()],
+            'data' => collect($page->items())->map(fn (Message $m) => $this->formatMessage($m, $user->id, $perMessage[$m->id]))->all(),
+            'meta' => ['next_cursor' => $page->nextCursor()?->encode(), ...$extras->meta()],
         ]);
     }
 
@@ -129,8 +135,9 @@ class MessengerController extends LegacyMessengerController
 
         $this->notifyParticipants($conversation->load('users'), $message);
         $message->load(['sender:id,name', 'replyTo.sender:id,name', 'media']);
+        $extras = (new MessageExtras($conversation, $request->user()))->forMessage($message);
 
-        return response()->json(['data' => $this->formatMessage($message, $request->user()->id)], 201);
+        return response()->json(['data' => $this->formatMessage($message, $request->user()->id, $extras)], 201);
     }
 
     /** Eigene Nachricht bearbeiten (bis 15 Minuten nach dem Senden). */
@@ -139,8 +146,10 @@ class MessengerController extends LegacyMessengerController
         abort_unless($message->isEditableBy($request->user()), 403, 'Nachrichten können nur 15 Minuten lang bearbeitet werden.');
         $request->validate(['body' => ['required', 'string', 'max:'.$this->settings->max_message_length]]);
         $message->update(['body' => $request->body, 'edited_at' => now()]);
+        $message = $message->fresh(['sender', 'replyTo.sender', 'media', 'conversation']);
+        $extras = (new MessageExtras($message->conversation, $request->user()))->forMessage($message);
 
-        return response()->json(['data' => $this->formatMessage($message->fresh(['sender', 'replyTo.sender', 'media']), $request->user()->id)]);
+        return response()->json(['data' => $this->formatMessage($message, $request->user()->id, $extras)]);
     }
 
     /** Eigene Nachricht löschen. */
@@ -186,6 +195,72 @@ class MessengerController extends LegacyMessengerController
         ]);
 
         return response()->json(['message' => $request->boolean('muted') ? 'Für 24 Stunden stummgeschaltet.' : 'Stummschaltung aufgehoben.']);
+    }
+
+    /**
+     * Auf eine Nachricht reagieren (B-107). Eine Reaktion je Person; eine andere ersetzt sie.
+     *
+     * @bodyParam reaction string required Name aus `meta.reactions.available`. Example: like
+     */
+    public function react(Request $request, Message $message): JsonResponse
+    {
+        $conversation = $this->reactableConversation($request, $message);
+        $request->validate(['reaction' => 'required|string|exists:reactions,name']);
+        $reaction = Reaction::where('name', $request->reaction)->firstOrFail();
+        $user = $request->user();
+
+        DB::transaction(function () use ($message, $reaction, $user) {
+            $this->myReactions($message, $user)->delete();
+            DB::table('reactables')->insert([
+                'reaction_id' => $reaction->id,
+                'reactable_type' => Message::class,
+                'reactable_id' => $message->id,
+                'responder_type' => User::class,
+                'responder_id' => $user->id,
+            ]);
+        });
+
+        return response()->json(['data' => (new MessageExtras($conversation, $user))->forMessage($message)['reactions']]);
+    }
+
+    /** Eigene Reaktion auf eine Nachricht entfernen (B-107). */
+    public function unreact(Request $request, Message $message): JsonResponse
+    {
+        $conversation = $this->reactableConversation($request, $message);
+        $this->myReactions($message, $request->user())->delete();
+
+        return response()->json(['data' => (new MessageExtras($conversation, $request->user()))->forMessage($message)['reactions']]);
+    }
+
+    /**
+     * Wer hat gelesen bzw. reagiert (B-107).
+     *
+     * In Gruppenchats nur für Nutzer mit `moderate messages`, sonst für alle Mitglieder.
+     */
+    public function details(Request $request, Message $message): JsonResponse
+    {
+        abort_unless($message->isVisibleTo($request->user()), 403);
+        $extras = new MessageExtras($message->conversation, $request->user());
+        abort_unless($extras->canSeeNames(), 403, 'Diese Angaben sehen in Gruppen nur Mitarbeitende.');
+
+        return response()->json(['data' => $extras->details($message)]);
+    }
+
+    private function reactableConversation(Request $request, Message $message): Conversation
+    {
+        abort_unless($message->isVisibleTo($request->user()), 403);
+        $conversation = $message->conversation;
+        abort_unless($conversation && MessageExtras::canReactIn($conversation), 403, 'Reaktionen sind in diesem Chat nicht möglich.');
+        abort_unless($conversation->is_active, 403, 'Dieser Chat ist beendet.');
+
+        return $conversation;
+    }
+
+    private function myReactions(Message $message, User $user): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('reactables')
+            ->where('reactable_type', Message::class)->where('reactable_id', $message->id)
+            ->where('responder_type', User::class)->where('responder_id', $user->id);
     }
 
     /**
@@ -252,7 +327,10 @@ class MessengerController extends LegacyMessengerController
         ]), $media);
     }
 
-    protected function formatMessage(Message $message, int $currentUserId): array
+    /**
+     * @param  array{read: ?array, reactions: ?array}|null  $extras  Lesestatus/Reaktionen aus {@see MessageExtras} (B-107)
+     */
+    protected function formatMessage(Message $message, int $currentUserId, ?array $extras = null): array
     {
         $media = $message->getFirstMedia('message-attachments');
 
@@ -276,6 +354,10 @@ class MessengerController extends LegacyMessengerController
                 'mime' => $media->mime_type,
                 'size' => $media->size,
             ] : null,
+            // Nur eigene Nachrichten: { count, total } – Empfänger, die den Chat nach dem Senden geöffnet haben
+            'read' => $extras['read'] ?? null,
+            // { counts: { like: 2 }, mine: "like" } oder null, wenn Reaktionen aus sind
+            'reactions' => $extras['reactions'] ?? null,
         ];
     }
 }

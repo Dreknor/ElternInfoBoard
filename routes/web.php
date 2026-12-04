@@ -831,6 +831,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/message/{message}',                    [MessengerController::class, 'editMessage'])->name('messenger.edit');
         Route::delete('/message/{message}',                 [MessengerController::class, 'deleteMessage'])->name('messenger.delete');
         Route::post('/message/{message}/report',            [MessengerController::class, 'reportMessage'])->name('messenger.report');
+        Route::post('/message/{message}/reaction',          [MessengerController::class, 'toggleReaction'])->middleware('throttle:60,1')->name('messenger.react');
         Route::post('/conversation/{conversation}/mute',    [MessengerController::class, 'toggleMute'])->name('messenger.mute');
         Route::get('/attachment/{message}',                 [MessengerController::class, 'serveAttachment'])->name('messenger.attachment');
     });
