@@ -27,13 +27,7 @@ class LatePickupService
     {
         $date = $pickedUpAt->copy()->startOfDay();
 
-        $deadline = $this->resolveDeadline($child, $date);
-
-        if ($deadline === null || $pickedUpAt->lessThanOrEqualTo($deadline)) {
-            return null;
-        }
-
-        // Nur erfassen, wenn die Abmeldung auch nach dem in den Settings
+        // Verspätet ist eine Abholung erst, wenn sie nach dem in den Settings
         // hinterlegten Ende der Betreuungszeit erfolgte.
         $careEndTime = $this->resolveCareEndTime($date);
 
@@ -41,7 +35,16 @@ class LatePickupService
             return null;
         }
 
-        $delayMinutes = $deadline->diffInMinutes($pickedUpAt);
+        // Frist ist die Schickzeit des Kindes. Fehlt sie (keine Schickzeit bzw.
+        // "ab" ohne "spätestens") oder liegt sie nach dem Betreuungsende, gilt
+        // das Betreuungsende – wie bei der Mitteilung "Verspätete Abmeldung".
+        $deadline = $this->resolveDeadline($child, $date);
+
+        if ($deadline === null || $deadline->greaterThan($careEndTime)) {
+            $deadline = $careEndTime;
+        }
+
+        $delayMinutes = (int) $deadline->diffInMinutes($pickedUpAt);
 
         $existing = LatePickup::query()
             ->where('child_id', $child->id)
@@ -90,6 +93,12 @@ class LatePickupService
             })
             ->get();
 
+        // Eine tagesaktuelle Schickzeit ersetzt die des Wochentags.
+        $specific = $schickzeiten->filter(fn (Schickzeiten $schickzeit) => $schickzeit->specific_date !== null);
+        if ($specific->isNotEmpty()) {
+            $schickzeiten = $specific;
+        }
+
         $deadlines = $schickzeiten
             ->map(function (Schickzeiten $schickzeit) use ($date) {
                 if ($schickzeit->type === 'genau' && $schickzeit->time) {
@@ -133,7 +142,8 @@ class LatePickupService
     public function weeklyOverview(Carbon $weekStart, Carbon $weekEnd, ?int $groupId = null, ?int $classId = null): Collection
     {
         return LatePickup::query()
-            ->whereBetween('date', [$weekStart->toDateString(), $weekEnd->toDateString()])
+            ->whereDate('date', '>=', $weekStart->toDateString())
+            ->whereDate('date', '<=', $weekEnd->toDateString())
             ->whereHas('child', function ($query) use ($groupId, $classId) {
                 if ($groupId) {
                     $query->where('group_id', $groupId);

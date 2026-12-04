@@ -675,6 +675,37 @@
 
                                                 </div>
                                             </div>
+                                            <form action="{{url('rueckmeldung/'.$rueckmeldung->id.'/update/settings')}}"
+                                                  method="post" class="mt-3 pt-3 border-top">
+                                                @csrf
+                                                @method('put')
+                                                <div class="row">
+                                                    <div class="col-md-6">
+                                                        @include('nachrichten.partials.rueckmeldung_scope_select', ['scope' => $post->rueckmeldung->scope ?? 'family'])
+                                                    </div>
+                                                    <div class="col-md-3">
+                                                        <div class="form-group">
+                                                            <label>Rückmeldung verpflichtend?</label>
+                                                            <select class="custom-select" name="pflicht">
+                                                                <option value="0" @selected(!$post->rueckmeldung->pflicht)>Nein</option>
+                                                                <option value="1" @selected($post->rueckmeldung->pflicht)>Ja</option>
+                                                            </select>
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-md-3 d-flex align-items-end">
+                                                        <div class="form-group w-100">
+                                                            <button type="submit" class="btn btn-primary btn-block">
+                                                                Einstellungen speichern
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <small class="form-text text-muted">
+                                                    Diese Einstellungen können auch nach ersten Rückmeldungen geändert werden.
+                                                    Wird „pro Kind“ aufgehoben, gelten bereits abgegebene Antworten für die
+                                                    jeweilige Familie bzw. Person.
+                                                </small>
+                                            </form>
                                             @else
                                                 <div class="card-body text-warning">
                                                     <a href="{{url('rueckmeldung/'.$post->rueckmeldung->id.'/editAbfrage')}}"

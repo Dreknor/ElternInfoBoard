@@ -12,6 +12,7 @@ use App\Model\Krankmeldungen;
 use App\Services\Attendance\AttendanceCalculator;
 use App\Services\Attendance\AttendanceDay;
 use App\Services\Attendance\AttendanceLog;
+use App\Services\LatePickupService;
 use App\Services\Security\SecurityLog;
 use App\Settings\CareSetting;
 use Illuminate\Http\JsonResponse;
@@ -29,6 +30,7 @@ class AttendanceHistoryController extends Controller
     public function __construct(
         private readonly AttendanceLog $log,
         private readonly AttendanceCalculator $calculator,
+        private readonly LatePickupService $latePickups,
     ) {}
 
     /**
@@ -81,6 +83,8 @@ class AttendanceHistoryController extends Controller
             $validated['note'],
         );
 
+        $this->detectLatePickup($event);
+
         return response()->json(['success' => true, 'data' => $this->eventPayload($event->fresh(['user']))]);
     }
 
@@ -96,6 +100,8 @@ class AttendanceHistoryController extends Controller
 
         $this->log->correct($attendanceEvent, $validated['time'], auth()->id(), $validated['note']);
 
+        $this->detectLatePickup($attendanceEvent->fresh());
+
         return response()->json(['success' => true, 'data' => $this->eventPayload($attendanceEvent->fresh(['user', 'correctedBy']))]);
     }
 
@@ -109,6 +115,26 @@ class AttendanceHistoryController extends Controller
         $this->log->cancel($attendanceEvent, auth()->id(), $validated['note']);
 
         return response()->json(['success' => true, 'data' => $this->eventPayload($attendanceEvent->fresh(['user', 'cancelledBy']))]);
+    }
+
+    /**
+     * Nachgetragene bzw. korrigierte Abmeldungen ebenfalls auf Verspätung prüfen,
+     * damit sie in der Übersicht "Verspätete Abholungen" erscheinen.
+     */
+    private function detectLatePickup(ChildAttendanceEvent $event): void
+    {
+        if ($event->type !== ChildAttendanceEvent::TYPE_CHECK_OUT || $event->isCancelled() || ! $event->child) {
+            return;
+        }
+
+        $occurredAt = Carbon::parse($event->occurred_at)->timezone(config('app.timezone'));
+
+        $checkIn = ChildCheckIn::query()
+            ->where('child_id', $event->child_id)
+            ->whereDate('date', $occurredAt->toDateString())
+            ->first();
+
+        $this->latePickups->detectAndRecord($event->child, $checkIn, $occurredAt);
     }
 
     /**

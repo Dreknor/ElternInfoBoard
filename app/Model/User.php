@@ -324,6 +324,30 @@ class User extends Authenticatable implements Auditable
     }
 
     /**
+     * E-Mail-Adresse, die $viewer in Gruppenlisten von diesem User sehen darf:
+     * die öffentliche E-Mail; fehlt sie, sehen Mitarbeiter (Recht „edit groups“)
+     * die Konto-E-Mail, alle anderen nichts.
+     */
+    public function groupContactMailFor(?User $viewer): ?string
+    {
+        if (filled($this->publicMail)) {
+            return $this->publicMail;
+        }
+
+        return $this->showsAccountMailTo($viewer) ? $this->email : null;
+    }
+
+    /**
+     * Ob $viewer statt einer öffentlichen E-Mail die Konto-E-Mail angezeigt bekommt.
+     */
+    public function showsAccountMailTo(?User $viewer): bool
+    {
+        return blank($this->publicMail)
+            && filled($this->email)
+            && $viewer?->can('edit groups') === true;
+    }
+
+    /**
      * Posts verknüpft über die Gruppen
      */
     public function posts(): HasManyDeep
