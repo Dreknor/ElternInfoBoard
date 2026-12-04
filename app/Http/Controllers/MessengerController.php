@@ -8,7 +8,9 @@ use App\Model\Message;
 use App\Model\MessageReport;
 use App\Model\Notification;
 use App\Model\User;
+use App\Services\App\MessageExtras;
 use App\Settings\MessengerSetting;
+use DevDojo\LaravelReactions\Models\Reaction;
 use App\Support\UploadGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -74,7 +76,13 @@ class MessengerController extends Controller
 
         $display_name = $conversation->displayNameFor($user->id);
 
-        return view('messenger.show', compact('conversation', 'messages', 'display_name'));
+        // Lesestatus und Reaktionen (B-109)
+        $extras = new MessageExtras($conversation, $user);
+        $messageExtras = $extras->forMessages($messages->items());
+        $messageNames = $extras->namesForMessages($messages->items());
+        $extrasMeta = $extras->meta();
+
+        return view('messenger.show', compact('conversation', 'messages', 'display_name', 'messageExtras', 'messageNames', 'extrasMeta'));
     }
 
     /**
@@ -265,6 +273,38 @@ class MessengerController extends Controller
         return redirect()->route('messenger.show', $conversationId)
             ->with('Meldung', 'Nachricht gelöscht.')
             ->with('type', 'success');
+    }
+
+    /**
+     * Reaktion setzen, ersetzen oder – bei gleicher Reaktion – entfernen (B-109).
+     */
+    public function toggleReaction(Request $request, Message $message): RedirectResponse
+    {
+        $request->validate(['reaction' => ['required', 'string', 'exists:reactions,name']]);
+        abort_unless($message->isVisibleTo(auth()->user()), 403);
+        $conversation = $message->conversation;
+        abort_unless($conversation && $conversation->is_active && MessageExtras::canReactIn($conversation), 403);
+
+        $reaction = Reaction::where('name', $request->reaction)->firstOrFail();
+        $mine = DB::table('reactables')
+            ->where('reactable_type', Message::class)->where('reactable_id', $message->id)
+            ->where('responder_type', User::class)->where('responder_id', auth()->id());
+
+        DB::transaction(function () use ($mine, $reaction, $message) {
+            $same = (clone $mine)->where('reaction_id', $reaction->id)->exists();
+            $mine->delete();
+            if (! $same) {
+                DB::table('reactables')->insert([
+                    'reaction_id' => $reaction->id,
+                    'reactable_type' => Message::class,
+                    'reactable_id' => $message->id,
+                    'responder_type' => User::class,
+                    'responder_id' => auth()->id(),
+                ]);
+            }
+        });
+
+        return redirect(route('messenger.show', $conversation).'#msg-'.$message->id);
     }
 
     /**

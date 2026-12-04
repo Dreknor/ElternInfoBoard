@@ -32,6 +32,13 @@ class Message extends Model implements HasMedia
         ];
     }
 
+    protected static function booted(): void
+    {
+        // Reaktionen (B-109) mit der Nachricht endgültig entfernen
+        static::forceDeleted(fn (Message $m) => \Illuminate\Support\Facades\DB::table('reactables')
+            ->where('reactable_type', self::class)->where('reactable_id', $m->id)->delete());
+    }
+
     // ── Beziehungen ───────────────────────────────────────────────
 
     public function conversation(): BelongsTo

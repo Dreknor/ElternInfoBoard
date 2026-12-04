@@ -565,6 +565,8 @@ class SettingsController extends Controller implements HasMiddleware
                     'allow_direct_messages' => 'nullable|boolean',
                     'allow_file_uploads'    => 'nullable|boolean',
                     'max_file_size_mb'      => 'required|integer|min:1|max:50',
+                    'read_receipts'         => 'nullable|boolean',
+                    'allow_reactions'       => 'nullable|boolean',
                 ]);
 
                 $messengerSetting = new MessengerSetting;
@@ -573,6 +575,8 @@ class SettingsController extends Controller implements HasMiddleware
                 $messengerSetting->allow_direct_messages = $request->has('allow_direct_messages');
                 $messengerSetting->allow_file_uploads    = $request->has('allow_file_uploads');
                 $messengerSetting->max_file_size_mb      = $validated['max_file_size_mb'];
+                $messengerSetting->read_receipts         = $request->has('read_receipts');
+                $messengerSetting->allow_reactions       = $request->has('allow_reactions');
                 $messengerSetting->save();
                 break;
 

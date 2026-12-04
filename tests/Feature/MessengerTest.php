@@ -68,6 +68,8 @@ class MessengerTest extends TestCase
             ['group' => 'messenger', 'name' => 'allow_direct_messages', 'payload' => json_encode(true)],
             ['group' => 'messenger', 'name' => 'allow_file_uploads',    'payload' => json_encode(true)],
             ['group' => 'messenger', 'name' => 'max_file_size_mb',      'payload' => json_encode(10)],
+            ['group' => 'messenger', 'name' => 'read_receipts',         'payload' => json_encode(true)],
+            ['group' => 'messenger', 'name' => 'allow_reactions',       'payload' => json_encode(true)],
         ];
         \DB::table('settings')->insert($settings);
     }
