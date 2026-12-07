@@ -15,6 +15,9 @@ class ExpiredPasswordController extends Controller
 
     public function postExpired(PasswordExpiredRequest $request)
     {
+        // Demo-Server: gemeinsam genutzte Demo-Konten behalten ihr Passwort (H-5)
+        \App\Support\DemoAccount::abortIfLocked($request->user());
+
         // Checking current password
         if (! Hash::check($request->current_password, $request->user()->password)) {
             return redirect()->back()->withErrors(['current_password' => 'Current password is not correct']);

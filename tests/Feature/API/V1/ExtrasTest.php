@@ -93,6 +93,22 @@ class ExtrasTest extends AppApiTestCase
     }
 
     /** @test */
+    public function app_support_page_is_public(): void
+    {
+        config([
+            'services.app.privacy_publisher' => 'Ev. Schulzentrum\nMusterstraße 1',
+            'services.app.privacy_contact' => 'support@example.org',
+        ]);
+
+        $this->get('/app/support')->assertOk()
+            ->assertSee('Hilfe zur ElternInfo-App')
+            ->assertSee("Ev. Schulzentrum\nMusterstraße 1", false)
+            ->assertSee('support@example.org')
+            ->assertSee(route('app.privacy'), false)
+            ->assertSee(route('password.request'), false);
+    }
+
+    /** @test */
     public function media_without_uuid_does_not_break_file_and_post_lists(): void
     {
         Storage::fake('local');

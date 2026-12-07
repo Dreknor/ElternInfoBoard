@@ -93,6 +93,12 @@ class BenutzerController extends Controller implements HasMiddleware
     public function update(UpdateProfileRequest $request)
     {
         $user = auth()->user();
+
+        // Demo-Server: gemeinsam genutzte Demo-Konten behalten Passwort und Anmelde-E-Mail (H-5)
+        if (\App\Support\DemoAccount::isLocked($user)
+            && ($request->filled('password') || ($request->has('email') && $request->input('email') !== $user->email))) {
+            abort(403, \App\Support\DemoAccount::MESSAGE);
+        }
         $user->update(
             $request->safe()->only([
                 'name',

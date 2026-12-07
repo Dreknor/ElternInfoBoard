@@ -109,6 +109,9 @@ class MeController extends Controller
      */
     public function password(Request $request): JsonResponse
     {
+        // Demo-Server: gemeinsam genutzte Demo-Konten behalten ihr Passwort (H-5)
+        \App\Support\DemoAccount::abortIfLocked($request->user());
+
         $request->validate([
             'current_password' => 'required|current_password:sanctum',
             'password' => ['required', 'confirmed', Password::min(10)->mixedCase()->numbers()],

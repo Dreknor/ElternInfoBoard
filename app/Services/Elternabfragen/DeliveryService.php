@@ -68,14 +68,13 @@ class DeliveryService
         $inquiry = $assignment->inquiry;
         $submitter = $response->user;
         $url = url('elternabfragen/'.$assignment->id);
-        $child = $assignment->child?->first_name ?? $assignment->childName();
 
         if ($submitter) {
             Notification::create([
                 'type' => self::NOTIFICATION_TYPE,
                 'user_id' => $submitter->id,
                 'title' => 'Abfrage eingereicht',
-                'message' => '„'.$inquiry->title.'“ für '.$child.' ist eingegangen.',
+                'message' => '„'.$inquiry->title.'“ ist eingegangen.',
                 'url' => $url,
                 'icon' => self::ICON,
             ]);
@@ -110,7 +109,7 @@ class DeliveryService
                 'type' => self::NOTIFICATION_TYPE,
                 'user_id' => $r->user_id,
                 'title' => 'Abfrage beantwortet',
-                'message' => '„'.$inquiry->title.'“ für '.$child.' wurde von '.($submitter?->name ?? 'einer sorgeberechtigten Person').' '
+                'message' => '„'.$inquiry->title.'“ wurde von '.($submitter?->name ?? 'einer sorgeberechtigten Person').' '
                     .($response->version > 1 ? 'korrigiert.' : 'beantwortet.'),
                 'url' => $url,
                 'icon' => self::ICON,
@@ -131,7 +130,7 @@ class DeliveryService
             'type' => self::NOTIFICATION_TYPE,
             'user_id' => $user->id,
             'title' => 'Bitte bestätigen: Elternabfrage',
-            'message' => '„'.$inquiry->title.'“ für '.($assignment->child?->first_name ?? 'Ihr Kind').' wurde'
+            'message' => '„'.$inquiry->title.'“ wurde'
                 .($submitter ? ' von '.$submitter->name : '').' beantwortet. Bitte prüfen und bestätigen Sie die Angaben.',
             'url' => $url,
             'icon' => self::ICON,
@@ -164,7 +163,7 @@ class DeliveryService
             'type' => self::NOTIFICATION_TYPE,
             'user_id' => $user->id,
             'title' => 'Abfrage vollständig bestätigt',
-            'message' => '„'.$inquiry->title.'“ für '.($assignment->child?->first_name ?? 'Ihr Kind').' wurde von allen Sorgeberechtigten bestätigt.',
+            'message' => '„'.$inquiry->title.'“ wurde von allen Sorgeberechtigten bestätigt.',
             'url' => url('elternabfragen/'.$assignment->id),
             'icon' => self::ICON,
         ]));
@@ -187,7 +186,7 @@ class DeliveryService
             'type' => self::NOTIFICATION_TYPE,
             'user_id' => $userId,
             'title' => 'Änderung zu einer Elternabfrage gemeldet',
-            'message' => ($request->user?->name ?? 'Eine sorgeberechtigte Person').' hat eine Änderung zu „'.$inquiry->title.'“ für '.$assignment->childName().' gemeldet.',
+            'message' => ($request->user?->name ?? 'Eine sorgeberechtigte Person').' hat eine Änderung zu „'.$inquiry->title.'“ gemeldet.',
             'url' => url('verwaltung/elternabfragen/aenderungen/'.$request->id),
             'icon' => 'fas fa-exchange-alt',
             'important' => true,
@@ -206,7 +205,6 @@ class DeliveryService
         $requester = $request->user;
         $accepted = $request->status === InquiryChangeRequestStatus::Accepted;
         $url = url('elternabfragen/'.$assignment->id);
-        $child = $assignment->child?->first_name ?? $assignment->childName();
 
         if ($requester) {
             Notification::create([
@@ -214,8 +212,8 @@ class DeliveryService
                 'user_id' => $requester->id,
                 'title' => $accepted ? 'Änderung übernommen' : 'Änderung nicht übernommen',
                 'message' => $accepted
-                    ? 'Ihre Änderung zu „'.$inquiry->title.'“ für '.$child.' wurde übernommen.'
-                    : 'Ihre Änderung zu „'.$inquiry->title.'“ für '.$child.' wurde nicht übernommen. Bitte beachten Sie die Begründung.',
+                    ? 'Ihre Änderung zu „'.$inquiry->title.'“ wurde übernommen.'
+                    : 'Ihre Änderung zu „'.$inquiry->title.'“ wurde nicht übernommen. Bitte beachten Sie die Begründung.',
                 'url' => $url,
                 'icon' => self::ICON,
                 'important' => ! $accepted,
@@ -254,7 +252,7 @@ class DeliveryService
                 'type' => self::NOTIFICATION_TYPE,
                 'user_id' => $r->user_id,
                 'title' => 'Angaben geändert',
-                'message' => '„'.$inquiry->title.'“ für '.$child.': Eine von '.($requester?->name ?? 'einer sorgeberechtigten Person').' gemeldete Änderung wurde übernommen.',
+                'message' => '„'.$inquiry->title.'“: Eine von '.($requester?->name ?? 'einer sorgeberechtigten Person').' gemeldete Änderung wurde übernommen.',
                 'url' => $url,
                 'icon' => self::ICON,
             ]));
@@ -330,7 +328,6 @@ class DeliveryService
         $inquiry = $assignment->inquiry;
         $user = $response->user;
         $name = $user?->name ?? 'Eine sorgeberechtigte Person';
-        $child = $assignment->child?->first_name ?? $assignment->childName();
 
         $responsibleId = $inquiry->responsible_user_id ?? $inquiry->created_by;
         if ($responsibleId) {
@@ -338,7 +335,7 @@ class DeliveryService
                 'type' => self::NOTIFICATION_TYPE,
                 'user_id' => $responsibleId,
                 'title' => 'Einwilligung widerrufen',
-                'message' => $name.' hat zu „'.$inquiry->title.'“ für '.$assignment->childName().' eine Einwilligung widerrufen.',
+                'message' => $name.' hat zu „'.$inquiry->title.'“ eine Einwilligung widerrufen.',
                 'url' => url('verwaltung/elternabfragen/antworten/'.$response->id),
                 'icon' => 'fas fa-user-slash',
                 'important' => true,
@@ -352,7 +349,7 @@ class DeliveryService
                 'type' => self::NOTIFICATION_TYPE,
                 'user_id' => $r->user_id,
                 'title' => 'Einwilligung widerrufen',
-                'message' => '„'.$inquiry->title.'“ für '.$child.': '.$name.' hat eine Einwilligung widerrufen.',
+                'message' => '„'.$inquiry->title.'“: '.$name.' hat eine Einwilligung widerrufen.',
                 'url' => url('elternabfragen/'.$assignment->id),
                 'icon' => self::ICON,
             ]));
@@ -443,8 +440,8 @@ class DeliveryService
                     'type' => self::NOTIFICATION_TYPE,
                     'user_id' => $user->id,
                     'title' => $isRelease ? 'Neue Elternabfrage' : 'Erinnerung: Elternabfrage',
-                    'message' => '„'.$inquiry->title.'“ für '.($assignment->child?->first_name ?? 'Ihr Kind')
-                        .' – bitte bis '.$assignment->effectiveDeadline()->format('d.m.Y').' ausfüllen.',
+                    // Ohne Kindernamen: der Text geht auch als Push an die Geräte (M-5)
+                    'message' => '„'.$inquiry->title.'“ – bitte bis '.$assignment->effectiveDeadline()->format('d.m.Y').' ausfüllen.',
                     'url' => url('elternabfragen/'.$assignment->id),
                     'icon' => self::ICON,
                     'important' => ! $isRelease,

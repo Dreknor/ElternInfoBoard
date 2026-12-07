@@ -6,8 +6,10 @@ use App\Model\Conversation;
 use App\Model\Group;
 use App\Model\Message;
 use App\Model\MessageReport;
+use App\Model\MessengerBlock;
 use App\Model\Notification;
 use App\Model\User;
+use App\Policies\ConversationPolicy;
 use App\Settings\MessengerSetting;
 use App\Support\UploadGuard;
 use Illuminate\Http\JsonResponse;
@@ -38,9 +40,12 @@ class MessengerController extends Controller
             ->values();
 
         // Ungelesene Zähler pro Konversation
-        $conversations->each(function (Conversation $conv) use ($user) {
+        $blocked = MessengerBlock::blockedIds($user->id);
+        $conversations->each(function (Conversation $conv) use ($user, $blocked) {
             $conv->unread_count = $conv->unreadCountFor($user->id);
             $conv->display_name = $conv->displayNameFor($user->id);
+            // Vorschau ausblenden, wenn die letzte Nachricht von einer blockierten Person stammt
+            $conv->latest_hidden = $conv->latestMessage && in_array((int) $conv->latestMessage->sender_id, $blocked, true);
         });
 
         return view('messenger.index', compact('conversations'));
@@ -74,7 +79,12 @@ class MessengerController extends Controller
 
         $display_name = $conversation->displayNameFor($user->id);
 
-        return view('messenger.show', compact('conversation', 'messages', 'display_name'));
+        // Direktchat: Gesprächspartner und Blockierstatus für „Blockieren/Freigeben“ (B-2)
+        $partner = $conversation->directPartnerFor($user->id);
+        $partnerBlocked = $partner && MessengerBlock::isBlocked($user->id, $partner->id);
+        $directBlocked = $partner && MessengerBlock::between($user->id, $partner->id);
+
+        return view('messenger.show', compact('conversation', 'messages', 'display_name', 'partner', 'partnerBlocked', 'directBlocked'));
     }
 
     /**
@@ -158,6 +168,7 @@ class MessengerController extends Controller
             ->unique();
 
         $users = User::whereIn('id', $userIds)
+            ->whereNotIn('id', MessengerBlock::relatedIds($user->id))
             ->where('is_active', true)
             ->where('messenger_discoverable', true)
             ->permission('use messenger')
@@ -189,6 +200,10 @@ class MessengerController extends Controller
 
         if ($sharedGroups->isEmpty()) {
             return back()->with('Meldung', 'Du kannst nur Mitglieder deiner Gruppen anschreiben.')->with('type', 'danger');
+        }
+
+        if (User::blocksBetween($user, $targetUser)) {
+            return back()->with('Meldung', ConversationPolicy::BLOCKED_MESSAGE)->with('type', 'danger');
         }
 
         // Bestehende Direktkonversation suchen
@@ -336,6 +351,30 @@ class MessengerController extends Controller
         return back()->with('Meldung', $status)->with('type', 'success');
     }
 
+    /**
+     * Person im Messenger blockieren (B-2).
+     */
+    public function blockUser(User $blockUser): RedirectResponse
+    {
+        if ($blockUser->id === auth()->id()) {
+            return back()->with('Meldung', 'Sie können sich nicht selbst blockieren.')->with('type', 'warning');
+        }
+
+        MessengerBlock::firstOrCreate(['user_id' => auth()->id(), 'blocked_user_id' => $blockUser->id]);
+
+        return back()->with('Meldung', 'Person blockiert.')->with('type', 'success');
+    }
+
+    /**
+     * Blockierung aufheben.
+     */
+    public function unblockUser(User $blockUser): RedirectResponse
+    {
+        MessengerBlock::where('user_id', auth()->id())->where('blocked_user_id', $blockUser->id)->delete();
+
+        return back()->with('Meldung', 'Blockierung aufgehoben.')->with('type', 'success');
+    }
+
     // ── Hilfsmethoden ────────────────────────────────────────────
 
     private function notifyParticipants(Conversation $conversation, Message $message): void
@@ -345,9 +384,11 @@ class MessengerController extends Controller
         // Schülerchat (S-14): Schüler bekommt eine App-Mitteilung ohne Text
         \App\Services\Students\StudentMessenger::notifyStudent($conversation, $sender);
 
-        // Alle nicht-stummgeschalteten Teilnehmer (außer Sender) für In-App-Benachrichtigungen
+        // Alle nicht-stummgeschalteten Teilnehmer (außer Sender und Personen, die den Sender
+        // blockiert haben) für In-App-Benachrichtigungen
         $allRecipients = $conversation->users
             ->where('id', '!=', $sender->id)
+            ->whereNotIn('id', MessengerBlock::blockerIds($sender->id))
             ->filter(function ($user) {
                 $pivot = $user->pivot;
 

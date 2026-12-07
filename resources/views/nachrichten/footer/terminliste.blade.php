@@ -22,14 +22,12 @@
     $userTermine = $termine->filter(fn ($t) => in_array($t->reserviert_fuer, auth()->user()->familyUserIds())
         || ($t->child_id && in_array($t->child_id, $myChildIds)));
 
-    // Termin je Kind: Liste „je Kind“ oder Rückmeldung pro Kind (z. B. Elterngespräch, FAM-16)
-    $bookingChildren = $liste->bookingPerChild()
+    // Termin je Kind nur bei Listen „je Kind“ (z. B. Elterngespräch). Gilt die Begrenzung
+    // je Familie, wird kein Kind gewählt oder angezeigt – auch nicht bei Rückmeldung pro Kind.
+    $perChild = $liste->bookingPerChild();
+    $bookingChildren = $perChild
         ? app(\App\Services\App\ListenService::class)->bookableChildren(auth()->user(), $liste)
-        : app(\App\Services\Rueckmeldungen\RueckmeldungStatusService::class)
-            ->targetsFor(auth()->user(), $nachricht)
-            ->filter(fn ($target) => $target->isChild())
-            ->map(fn ($target) => $target->child)
-            ->values();
+        : collect();
     $bookedChildIds = $termine->whereNotNull('child_id')->pluck('child_id')->all();
     $openChildren = $liste->multiple ? $bookingChildren : $bookingChildren->reject(fn ($child) => in_array($child->id, $bookedChildIds));
 
@@ -120,7 +118,7 @@
                                     - {{$termin->termin->copy()->addMinutes($termin->duration)->format('H:i')}} Uhr
                                 @endif
                             </p>
-                            @if($termin->child)
+                            @if($perChild && $termin->child)
                                 <p class="text-sm text-teal-800 mt-1"><i class="fas fa-child mr-1"></i>für {{ $termin->child->first_name }} {{ $termin->child->last_name }}</p>
                             @endif
                             @if($termin->comment)
