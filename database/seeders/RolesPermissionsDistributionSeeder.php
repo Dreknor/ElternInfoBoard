@@ -210,7 +210,7 @@ class RolesPermissionsDistributionSeeder extends Seeder
         // ─── Eltern ───────────────────────────────────────────────────────────────
         // Können lesen, Krankmeldung einreichen und eigene Schickzeiten sehen
         $assign('Eltern', [
-            // Kein „view all“: das Recht zeigt Beiträge und Termine ALLER Gruppen (Verwaltungsrecht, H-4)
+            // Kein „view all“: Team-Recht – zeigt Beiträge (auch unveröffentlichte) und Termine ALLER Gruppen (H-4)
             // Schick-/Abholzeiten (eigene Kinder)
             'view schickzeiten',
             // Krankmeldung einreichen
@@ -271,6 +271,7 @@ class RolesPermissionsDistributionSeeder extends Seeder
             // Nachrichten
             'send urgent message',
             // Allgemein
+            'view all',
             'view protected',
             // Passwortlos-Login
             'allow password-less-login',
