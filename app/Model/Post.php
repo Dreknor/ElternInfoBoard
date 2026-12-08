@@ -190,17 +190,17 @@ class Post extends Model implements Auditable, HasMedia, ReactableInterface
     }
 
     /**
-     * Darf der Nutzer nicht freigegebene Beiträge anderer sehen (H-4)? Nur wer Beiträge
-     * bearbeitet oder freigibt – „view all“ allein reicht dafür nicht.
+     * Darf der Nutzer nicht freigegebene Beiträge anderer sehen (H-4)? Das Team:
+     * „view all“ (alle Beiträge, auch unveröffentlichte), Bearbeiten oder Freigeben.
      */
     public static function canSeeUnreleased(User $user): bool
     {
-        return $user->can('edit posts') || $user->can('release posts');
+        return $user->can('view all') || $user->can('edit posts') || $user->can('release posts');
     }
 
     /**
-     * Nicht freigegebene Beiträge nur für den Autor und für Nutzer mit Bearbeitungs-
-     * oder Freigaberecht (H-4).
+     * Nicht freigegebene Beiträge nur für den Autor und das Team („view all“,
+     * Bearbeitungs- oder Freigaberecht) (H-4).
      */
     #[Scope]
     protected function releasedFor(Builder $query, User $user): void
