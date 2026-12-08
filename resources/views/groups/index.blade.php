@@ -63,7 +63,7 @@
                                      x-transition:leave="transition ease-in duration-75"
                                      x-transition:leave-start="transform opacity-100 scale-100"
                                      x-transition:leave-end="transform opacity-0 scale-95"
-                                     class="absolute left-0 md:left-auto md:right-0 mt-2 w-64 rounded-lg shadow-xl border py-2 z-50"
+                                     class="absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-lg shadow-xl border py-2 z-50"
                                      style="background-color: var(--color-card-bg); border-color: var(--color-card-border); display: none;">
                                     @if(auth()->user()->can('create own group') and $group->owner_id == auth()->user()->id)
                                          <a href="{{url('groups/'.$group->id.'/add')}}"
