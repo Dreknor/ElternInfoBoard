@@ -26,10 +26,10 @@ class FeedbackService
 {
     public function __construct(private readonly RueckmeldungStatusService $status) {}
 
-    /** Offen bis einschließlich des Frist-Tages (Web: `ende >= heute`). */
+    /** Offen bis einschließlich des Frist-Tages (Web: `ende >= heute`), sofern nicht beendet. */
     public static function isOpen(Rueckmeldungen $rueckmeldung): bool
     {
-        return ! $rueckmeldung->ende || $rueckmeldung->ende->copy()->endOfDay()->isFuture();
+        return $rueckmeldung->isOffen();
     }
 
     public function requireFeedback(User $user, Post $post, ?string $type = null): Rueckmeldungen
@@ -40,6 +40,9 @@ class FeedbackService
         $rueckmeldung = $post->rueckmeldung;
         if (! $rueckmeldung || ($type && $rueckmeldung->type !== $type)) {
             throw new HttpException(404, 'Für diesen Beitrag ist diese Rückmeldung nicht vorgesehen.');
+        }
+        if ($rueckmeldung->isBeendet()) {
+            throw new HttpException(410, 'Diese Rückmeldung wird nicht mehr benötigt.');
         }
         if (! self::isOpen($rueckmeldung)) {
             throw new HttpException(410, 'Die Frist für Rückmeldungen ist abgelaufen.');

@@ -687,9 +687,85 @@ class RueckmeldungenController extends Controller
      * @param  Rueckmeldungen  $rueckmeldungen
      * @return JsonResponse
      */
+    /**
+     * Rückmeldung beenden: wird nicht mehr benötigt. Antworten und Frist bleiben erhalten,
+     * Eltern können nicht mehr antworten und werden nicht mehr erinnert.
+     */
+    public function beenden(Rueckmeldungen $rueckmeldung): RedirectResponse
+    {
+        $this->authorizePost($rueckmeldung->post);
+
+        if ($rueckmeldung->type === 'commentable') {
+            return redirect()->back()->with([
+                'type' => 'warning',
+                'Meldung' => 'Diskussionen werden über „Kommentare abschalten“ beendet.',
+            ]);
+        }
+
+        if (! $rueckmeldung->isBeendet()) {
+            $rueckmeldung->forceFill([
+                'beendet_am' => now(),
+                'beendet_von' => auth()->id(),
+            ])->save();
+
+            Log::info('Rückmeldung beendet', [
+                'id' => $rueckmeldung->id,
+                'post_id' => $rueckmeldung->post_id,
+                'type' => $rueckmeldung->type,
+                'beendet_von' => auth()->id(),
+            ]);
+        }
+
+        return redirect()->back()->with([
+            'type' => 'success',
+            'Meldung' => 'Rückmeldung wurde beendet',
+        ]);
+    }
+
+    /**
+     * Beendete Rückmeldung wieder aktivieren. Es gilt wieder die ursprüngliche Frist.
+     */
+    public function reaktivieren(Rueckmeldungen $rueckmeldung): RedirectResponse
+    {
+        $this->authorizePost($rueckmeldung->post);
+
+        if ($rueckmeldung->isBeendet()) {
+            $rueckmeldung->forceFill([
+                'beendet_am' => null,
+                'beendet_von' => null,
+            ])->save();
+
+            Log::info('Rückmeldung wieder aktiviert', [
+                'id' => $rueckmeldung->id,
+                'post_id' => $rueckmeldung->post_id,
+                'type' => $rueckmeldung->type,
+                'reaktiviert_von' => auth()->id(),
+            ]);
+        }
+
+        return redirect()->back()->with([
+            'type' => 'success',
+            'Meldung' => 'Rückmeldung wurde wieder aktiviert',
+        ]);
+    }
+
+    /**
+     * Wurden zu dieser Rückmeldung bereits Antworten abgegeben? Dann darf sie nur noch beendet werden.
+     */
+    private function hatAntworten(Rueckmeldungen $rueckmeldung): bool
+    {
+        return UserRueckmeldungen::query()->where('post_id', $rueckmeldung->post_id)->exists();
+    }
+
     public function destroy(Rueckmeldungen $rueckmeldung)
     {
         $this->authorizePost($rueckmeldung->post);
+
+        if ($this->hatAntworten($rueckmeldung)) {
+            return response()->json([
+                'message' => 'Es wurden bereits Rückmeldungen abgegeben. Die Rückmeldung kann nur noch beendet werden.',
+            ], 422);
+        }
 
         Log::info('Rückmeldung gelöscht', [
             'id' => $rueckmeldung->id,
@@ -713,10 +789,17 @@ class RueckmeldungenController extends Controller
 
         $rueckmeldung = $post->rueckmeldung;
 
-        if (! $rueckmeldung->type == 'abfrage') {
+        if (! $rueckmeldung || $rueckmeldung->type !== 'abfrage') {
             return redirect()->back()->with([
                 'type' => 'warning',
                 'Meldung' => 'Kann nicht gelöscht werden',
+            ]);
+        }
+
+        if ($this->hatAntworten($rueckmeldung)) {
+            return redirect()->back()->with([
+                'type' => 'warning',
+                'Meldung' => 'Es wurden bereits Rückmeldungen abgegeben. Die Abfrage kann nur noch beendet werden.',
             ]);
         }
 
@@ -744,6 +827,13 @@ class RueckmeldungenController extends Controller
     {
         $this->authorizePost($rueckmeldungen->post);
 
+        if ($this->hatAntworten($rueckmeldungen)) {
+            return redirect()->back()->with([
+                'type' => 'warning',
+                'Meldung' => 'Es wurden bereits Rückmeldungen abgegeben. Die Rückmeldung kann nur noch beendet werden.',
+            ]);
+        }
+
         Log::info('Rückmeldung gelöscht (destroyRueckmeldung)', [
             'id' => $rueckmeldungen->id,
             'post_id' => $rueckmeldungen->post_id,
@@ -762,7 +852,7 @@ class RueckmeldungenController extends Controller
      */
     public function sendErinnerung()
     {
-        $rueckmeldungen = Rueckmeldungen::whereBetween('ende', [Carbon::now(), Carbon::now()->addDays(3)])->where('pflicht', 1)->with(['post', 'post.users'])->get();
+        $rueckmeldungen = Rueckmeldungen::whereBetween('ende', [Carbon::now(), Carbon::now()->addDays(3)])->where('pflicht', 1)->nichtBeendet()->with(['post', 'post.users'])->get();
         foreach ($rueckmeldungen as $Rueckmeldung) {
             if ($Rueckmeldung->post->released == 1) {
                 // Offene Empfänger je Scope (Person, Familie, Kind – E2/E7)

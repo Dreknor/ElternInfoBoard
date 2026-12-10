@@ -256,6 +256,7 @@ class DashboardController extends Controller implements HasMiddleware
 
             // A) Pflicht-Rückmeldungen ohne Antwort (über Gruppen oder direkte Freigabe)
             $pflichtRueckmeldungen = Rueckmeldungen::where('pflicht', true)
+                ->nichtBeendet()
                 ->whereNotNull('ende')
                 ->whereDate('ende', '>=', now()->startOfDay())
                 ->whereHas('post', function ($q) use ($userId) {
@@ -336,7 +337,7 @@ class DashboardController extends Controller implements HasMiddleware
                     $q->whereNull('archiv_ab')
                         ->orWhere('archiv_ab', '>', now()->subDays(7));
                 })
-                ->whereHas('rueckmeldung', fn ($q) => $q->where('pflicht', true))
+                ->whereHas('rueckmeldung', fn ($q) => $q->where('pflicht', true)->nichtBeendet())
                 ->with(['rueckmeldung', 'userRueckmeldung', 'users', 'recipientUsers'])
                 ->take(5)
                 ->orderBy('created_at', 'desc')

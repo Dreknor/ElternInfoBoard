@@ -76,6 +76,7 @@ class ProcessRemindersJob implements ShouldQueue
         // Nur Fristen im Erinnerungsfenster laden – abgelaufene Rückmeldungen
         // samt Empfängern zu laden sprengt sonst das Speicherlimit des Workers.
         $rueckmeldungen = Rueckmeldungen::where('pflicht', true)
+            ->nichtBeendet()
             ->whereNotNull('ende')
             ->whereBetween('ende', $window)
             ->whereHas('post', fn ($q) => $q->where('released', 1))

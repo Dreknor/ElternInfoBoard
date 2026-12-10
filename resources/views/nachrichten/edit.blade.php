@@ -520,16 +520,11 @@
                                                         Rückmeldung erstellen
                                                     </button>
                                                 </div>
-                                                @if(!is_null($post->rueckmeldung))
+                                                @if(!is_null($post->rueckmeldung) && count($post->userRueckmeldung) === 0)
                                                     <div class="col">
                                                         <div class="btn btn-danger btn-block" id="rueckmeldungLoeschen"
-                                                             data-id="{{$rueckmeldung->id}}"
-                                                             @if(count($post->userRueckmeldung)>0) disabled @endif>
-                                                            @if(count($post->userRueckmeldung)>0)
-                                                                Es wurden bereits Rückmeldungen abgegeben
-                                                            @else
-                                                                Rückmeldung löschen
-                                                            @endif
+                                                             data-id="{{$rueckmeldung->id}}">
+                                                            Rückmeldung löschen
                                                         </div>
                                                     </div>
                                                 @endif
@@ -867,6 +862,9 @@
                                 </div>
                                 @break
                             @endswitch
+                            @if($post->rueckmeldung->type !== 'commentable')
+                                @include('nachrichten.partials.rueckmeldung_beenden')
+                            @endif
                                     @endif
                                     @endif
 
@@ -1086,12 +1084,40 @@
                         },
                         success: function(result) {
                             $('#rueckmeldungCard').fadeOut();
+                            $('#rueckmeldungBeendenCard').fadeOut();
+                        },
+                        error: function(xhr) {
+                            swal.fire({
+                                title: "Löschen nicht möglich",
+                                text: (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : "Die Rückmeldung konnte nicht gelöscht werden.",
+                                type: "error"
+                            });
                         }
                     });
                 }
             });
         });
 
+    </script>
+
+    <script>
+        $('.rueckmeldung-beenden-form').on('submit', function (event) {
+            event.preventDefault();
+            var form = this;
+
+            swal.fire({
+                title: $(form).data('confirm-title'),
+                text: $(form).data('confirm-text'),
+                type: "warning",
+                showCancelButton: true,
+                cancelButtonText: "Abbrechen",
+                confirmButtonText: $(form).data('confirm-button')
+            }).then((confirmed) => {
+                if (confirmed.value) {
+                    form.submit();
+                }
+            });
+        });
     </script>
 
     <script>

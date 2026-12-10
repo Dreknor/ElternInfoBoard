@@ -46,6 +46,7 @@ class Rueckmeldungen extends Model
     {
         return [
             'ende' => 'datetime',
+            'beendet_am' => 'datetime',
             'pflicht' => 'boolean',
             'commentable' => 'boolean',
             'multiple' => 'boolean',
@@ -57,6 +58,36 @@ class Rueckmeldungen extends Model
     public function post(): BelongsTo
     {
         return $this->belongsTo(Post::class, 'post_id');
+    }
+
+    public function beendetVon(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'beendet_von');
+    }
+
+    /**
+     * Wurde die Rückmeldung als nicht mehr benötigt beendet?
+     */
+    public function isBeendet(): bool
+    {
+        return $this->beendet_am !== null;
+    }
+
+    /**
+     * Offen für Antworten: nicht beendet und Frist (einschließlich des Frist-Tages) nicht abgelaufen.
+     */
+    public function isOffen(): bool
+    {
+        return ! $this->isBeendet()
+            && (! $this->ende || $this->ende->copy()->endOfDay()->isFuture());
+    }
+
+    /**
+     * Nur nicht beendete Rückmeldungen.
+     */
+    public function scopeNichtBeendet($query)
+    {
+        return $query->whereNull('beendet_am');
     }
 
     public function userRueckmeldungen(): HasMany
@@ -81,6 +112,11 @@ class Rueckmeldungen extends Model
     protected static function booted(): void
     {
         static::saved(function ($rueckmeldung) {
+            // Beenden/Reaktivieren ändert die Nachricht für alle Empfänger: Nachrichten-Caches verwerfen
+            if ($rueckmeldung->wasChanged('beendet_am')) {
+                Post::bumpCacheVersion();
+            }
+
             $post = $rueckmeldung->post;
             if ($post && $rueckmeldung->ende && ($post->archiv_ab === null || $rueckmeldung->ende->greaterThan($post->archiv_ab))) {
                 $post->update([
@@ -116,7 +152,7 @@ class Rueckmeldungen extends Model
      */
     public function getActiveAttribute(): bool
     {
-        return $this->ende && $this->ende->isFuture();
+        return ! $this->isBeendet() && $this->ende && $this->ende->isFuture();
     }
 
     /**

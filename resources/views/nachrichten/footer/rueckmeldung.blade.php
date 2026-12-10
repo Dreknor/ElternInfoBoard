@@ -1,7 +1,8 @@
 @php
     // Antwortziele: pro betroffenem Kind (Scope child) bzw. Familie/Person
     $rueckmeldungTargets = app(\App\Services\Rueckmeldungen\RueckmeldungStatusService::class)->targetsFor($user, $nachricht);
-    $rueckmeldungOffen = ! $nachricht->rueckmeldung->ende->endOfDay()->lessThan(\Carbon\Carbon::now()->startOfDay());
+    $rueckmeldungBeendet = $nachricht->rueckmeldung->isBeendet();
+    $rueckmeldungOffen = ! $rueckmeldungBeendet && ! $nachricht->rueckmeldung->ende->endOfDay()->lessThan(\Carbon\Carbon::now()->startOfDay());
 @endphp
 
 @foreach($rueckmeldungTargets as $rueckmeldungTarget)
@@ -30,7 +31,7 @@
                     </div>
                 </div>
 
-                @if($rueckmeldungTarget->canAnswer && $nachricht->rueckmeldung->ende->greaterThan(\Carbon\Carbon::now()))
+                @if($rueckmeldungTarget->canAnswer && ! $rueckmeldungBeendet && $nachricht->rueckmeldung->ende->greaterThan(\Carbon\Carbon::now()))
                     <div class="flex-shrink-0">
                         <a href="{{url('/userrueckmeldung/edit/'.$rueckmeldung->id)}}"
                            class="inline-flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-medium rounded-lg transition-colors duration-200"
@@ -44,7 +45,7 @@
         </div>
     @endforeach
 
-    @if($targetAnswers->isEmpty() && ! $rueckmeldungOffen)
+    @if($targetAnswers->isEmpty() && ! $rueckmeldungOffen && ! $rueckmeldungBeendet)
         <!-- Expired Feedback -->
         <div class="bg-gray-50 border border-gray-200 rounded-lg p-6 text-center">
             <div class="inline-flex items-center justify-center w-16 h-16 bg-gray-200 rounded-full mb-3">

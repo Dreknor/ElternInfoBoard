@@ -270,8 +270,11 @@
                 @endif
                 @if(!is_null($nachricht->rueckmeldung))
                     <div class="border-t border-gray-200 bg-gray-50 p-6" >
+                        @if($nachricht->rueckmeldung->isBeendet())
+                            @include('nachrichten.footer.partials.rueckmeldung_beendet')
+                        @endif
                         <div class="space-y-3">
-                            @if($nachricht->rueckmeldung->multiple)
+                            @if($nachricht->rueckmeldung->multiple && ! $nachricht->rueckmeldung->isBeendet())
                                 <div class="flex items-start gap-3 p-3 bg-blue-50 border-l-4 border-blue-500 rounded">
                                     <i class="fas fa-check-double text-blue-600 mt-1"></i>
                                     <p class="text-blue-800 font-medium text-sm">
@@ -279,7 +282,7 @@
                                     </p>
                                 </div>
                             @endif
-                            @if($nachricht->rueckmeldung->pflicht)
+                            @if($nachricht->rueckmeldung->pflicht && ! $nachricht->rueckmeldung->isBeendet())
                                 <div class="flex items-start gap-3 p-3 bg-red-50 border-l-4 border-red-500 rounded">
                                     <i class="fas fa-exclamation-triangle text-red-600 mt-1"></i>
                                     <p class="text-red-800 font-medium text-sm">
@@ -289,7 +292,7 @@
                             @endif
                         </div>
 
-                        @if($nachricht->rueckmeldung != null)
+                        @if($nachricht->rueckmeldung != null && ! $nachricht->rueckmeldung->isBeendet())
                             @include('nachrichten.elements.progressbar')
                         @endif
 
@@ -336,7 +339,7 @@
                     <div class="border-t border-gray-200 p-6">
                         @include('nachrichten.footer.terminliste')
                     </div>
-                @elseif(!is_null($nachricht->rueckmeldung) and $nachricht->rueckmeldung->type == 'bild' and $nachricht->rueckmeldung->ende->greaterThan(\Carbon\Carbon::now()))
+                @elseif(!is_null($nachricht->rueckmeldung) and $nachricht->rueckmeldung->type == 'bild' and ! $nachricht->rueckmeldung->isBeendet() and $nachricht->rueckmeldung->ende->greaterThan(\Carbon\Carbon::now()))
                     <div class="border-t border-gray-200">
                         @include('nachrichten.footer.imageRueckmeldung')
                     </div>

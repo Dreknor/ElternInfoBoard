@@ -144,6 +144,10 @@ class UserRueckmeldungenController extends Controller implements HasMiddleware
             ]);
         }
 
+        if ($denied = $this->denyBeendet($userRueckmeldungen)) {
+            return $denied;
+        }
+
         switch ($userRueckmeldungen->nachricht->rueckmeldung->type) {
             case 'email':
                 return view('userrueckmeldung.edit', [
@@ -181,6 +185,11 @@ class UserRueckmeldungenController extends Controller implements HasMiddleware
                 'Meldung' => 'Fehlende Berechtigung',
             ]);
         }
+
+        if ($denied = $this->denyBeendet($userRueckmeldungen)) {
+            return $denied;
+        }
+
         $rueckmeldung = $userRueckmeldungen->nachricht->rueckmeldung;
 
         switch ($rueckmeldung->type) {
@@ -288,6 +297,21 @@ class UserRueckmeldungenController extends Controller implements HasMiddleware
             return redirect()->back()->withInput()->with([
                 'type' => 'warning',
                 'Meldung' => $e->getMessage(),
+            ]);
+        }
+
+        return null;
+    }
+
+    /**
+     * Antworten einer beendeten Rückmeldung bleiben lesbar, lassen sich aber nicht mehr ändern.
+     */
+    private function denyBeendet(UserRueckmeldungen $userRueckmeldung): ?RedirectResponse
+    {
+        if ($userRueckmeldung->nachricht?->rueckmeldung?->isBeendet()) {
+            return redirect()->back()->with([
+                'type' => 'warning',
+                'Meldung' => 'Diese Rückmeldung wird nicht mehr benötigt.',
             ]);
         }
 

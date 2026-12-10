@@ -143,7 +143,9 @@
     @endif
 
     <!-- Freie Termine -->
-    @if($nachricht->rueckmeldung->ende->greaterThan(\Carbon\Carbon::now()))
+    @if($nachricht->rueckmeldung->isBeendet())
+        {{-- Beendet: Hinweis steht oberhalb, keine Buchung über die Nachricht --}}
+    @elseif($nachricht->rueckmeldung->ende->greaterThan(\Carbon\Carbon::now()))
         @if($canBook && $freieTermine->count() > 0)
             <div class="px-4 py-3">
                 <h6 class="text-sm font-semibold text-gray-900 mb-3">

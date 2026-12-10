@@ -47,6 +47,9 @@
                                     @if($rueckmeldung->pflicht)
                                         <i class="text-danger fas fa-exclamation-circle"></i>
                                     @endif
+                                    @if($rueckmeldung->isBeendet())
+                                        <span class="badge badge-secondary" title="Beendet am {{$rueckmeldung->beendet_am->format('d.m.Y')}}">beendet</span>
+                                    @endif
                                 </td>
                                 <td class="text-center">
                                     @switch($rueckmeldung->type)
