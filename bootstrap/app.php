@@ -151,6 +151,23 @@ return Application::configure(basePath: dirname(__DIR__))
                 }
             }
 
+            /*
+             | Deduplizierung: Gleiche Exception (Klasse + Meldung + Ort) erzeugt
+             | höchstens ein Ticket pro 15 Minuten. Verhindert Ticket-Flut z. B. bei
+             | DB-/DNS-Ausfällen, bei denen jeder Request denselben Fehler wirft.
+             | Bewusst der File-Cache, da DB-basierte Stores dann ebenfalls ausfallen.
+             */
+            try {
+                $fingerprint = 'freescout_exception_' . sha1(
+                    get_class($e) . '|' . $e->getMessage() . '|' . $e->getFile() . ':' . $e->getLine()
+                );
+                if (! \Illuminate\Support\Facades\Cache::store('file')->add($fingerprint, true, now()->addMinutes(15))) {
+                    return false; // bereits gemeldet – nur normales Logging
+                }
+            } catch (\Throwable $cacheError) {
+                // Cache nicht verfügbar → lieber ein Ticket zu viel als keins
+            }
+
             try {
                 $user  = auth()->user();
                 /** @var \App\Model\User|null $typedUser */
