@@ -61,7 +61,9 @@ class MediaAccess
 
         return match (true) {
             $model instanceof Post => $user->can('view', $model),
-            $model instanceof Group => self::inGroups($user, [$model->id]),
+            // Dateien des Elternrats: alle mit Zugang zum Elternrat (wie die Übersicht im Web), nicht nur Gruppenmitglieder
+            $model instanceof Group => self::inGroups($user, [$model->id])
+                || ($model->name === 'Elternrat' && $user->can('view elternrat')),
             $model instanceof Krankmeldungen => in_array((int) $model->users_id, Family::userIds($user), true)
                 || ($model->child_id && ($child = \App\Model\Child::find($model->child_id)) && $user->can('viewHealth', $child))
                 || $user->can('manage diseases'),
