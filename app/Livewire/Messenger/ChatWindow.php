@@ -102,7 +102,7 @@ class ChatWindow extends Component
             ]);
         }
 
-        $messages = $conversation->messages()
+        $messages = $conversation->messagesVisibleTo(auth()->id())
             ->with(['sender', 'replyTo.sender'])
             ->latest()
             ->take(100)
@@ -162,6 +162,7 @@ class ChatWindow extends Component
         // Alle Teilnehmer außer dem Sender und stummgeschalteten Nutzern
         $potentialRecipients = $conversation->users
             ->where('id', '!=', $sender->id)
+            ->whereNotIn('id', \App\Model\MessengerBlock::blockerIds($sender->id))
             ->filter(function ($u) {
                 $pivot = $u->pivot;
 

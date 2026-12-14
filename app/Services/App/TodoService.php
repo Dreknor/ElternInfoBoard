@@ -27,7 +27,7 @@ class TodoService
         $posts = PostQuery::current($user)
             ->with('rueckmeldung')
             ->where(function ($q) {
-                $q->where('read_receipt', true)->orWhereHas('rueckmeldung', fn ($r) => $r->where('pflicht', true));
+                $q->where('read_receipt', true)->orWhereHas('rueckmeldung', fn ($r) => $r->where('pflicht', true)->nichtBeendet());
             })
             ->get(['posts.id', 'posts.header', 'posts.read_receipt', 'posts.read_receipt_deadline', 'posts.read_receipt_scope']);
 

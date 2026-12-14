@@ -23,11 +23,13 @@ class PostPolicy
         if ($post->isStudentOnly()) {
             return Post::managesStudentAudience($user);
         }
+        // „view all“ (Team) sieht alle Beiträge, auch nicht freigegebene.
         if ($user->can('view all')) {
             return true;
         }
+        // Nicht freigegeben: sonst nur wer Beiträge bearbeitet oder freigibt (H-4)
         if (! $post->released) {
-            return false;
+            return Post::canSeeUnreleased($user);
         }
         // Externe Angebote sind für alle angemeldeten Nutzer sichtbar (Web: /external).
         if ($post->external) {

@@ -81,7 +81,11 @@
                     @if($conv->latestMessage)
                     <p class="text-sm text-gray-500 truncate mt-0.5">
                         <span class="font-medium">{{ $conv->latestMessage->sender?->name }}:</span>
-                        {{ Str::limit($conv->latestMessage->body, 60) }}
+                        @if($conv->latest_hidden)
+                            <span class="italic">Nachricht einer blockierten Person</span>
+                        @else
+                            {{ Str::limit($conv->latestMessage->body, 60) }}
+                        @endif
                     </p>
                     @else
                     <p class="text-sm text-gray-400 mt-0.5 italic">Noch keine Nachrichten</p>

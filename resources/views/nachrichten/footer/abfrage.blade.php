@@ -30,7 +30,7 @@
                         <span x-show="editMode">Antworten bearbeiten: {{ $nachricht->rueckmeldung->text}}</span>
                     </h6>
                 </div>
-                @if($rueckmeldungTarget->canAnswer && $nachricht->rueckmeldung->ende->gte(\Carbon\Carbon::today()))
+                @if($rueckmeldungTarget->canAnswer && ! $nachricht->rueckmeldung->isBeendet() && $nachricht->rueckmeldung->ende->gte(\Carbon\Carbon::today()))
                     <button type="button"
                             @click="editMode = !editMode"
                             class="inline-flex items-center gap-2 px-3 py-1.5 bg-white/20 hover:bg-white/30 text-white font-medium rounded-lg transition-colors duration-200">
@@ -169,7 +169,7 @@
         @endpush
     @endforeach
 
-    @if($rueckmeldungTarget->canAnswer and $nachricht->rueckmeldung->ende->endOfDay()->greaterThan(\Carbon\Carbon::now()) and ($nachricht->rueckmeldung->multiple == true or $targetAnswers->isEmpty()))
+    @if($rueckmeldungTarget->canAnswer and ! $nachricht->rueckmeldung->isBeendet() and $nachricht->rueckmeldung->ende->endOfDay()->greaterThan(\Carbon\Carbon::now()) and ($nachricht->rueckmeldung->multiple == true or $targetAnswers->isEmpty()))
         <!-- Survey Form with Confirmation Step -->
         <div id="rueckmeldeForm_{{$targetKey}}"
              class="bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden @if($targetAnswers->isNotEmpty()) d-none @endif"

@@ -42,7 +42,7 @@ class CommentController extends Controller
         }
 
         // Check if user has access to this post
-        if ($post->isHiddenFrom($user) || (!$post->hasRecipient($user) && !$user->can('view all'))) {
+        if ($user->cannot('view', $post)) { // PostPolicy: vertraulich, freigegeben, Empfänger (H-4)
             return response()->json(['error' => 'User not allowed to view comments for this post'], 403);
         }
 
@@ -99,7 +99,7 @@ class CommentController extends Controller
         }
 
         // Check if user has access to this post
-        if ($post->isHiddenFrom($user) || (!$post->hasRecipient($user) && !$user->can('view all'))) {
+        if ($user->cannot('view', $post)) { // PostPolicy: vertraulich, freigegeben, Empfänger (H-4)
             return response()->json(['error' => 'User not allowed to comment on this post'], 403);
         }
 

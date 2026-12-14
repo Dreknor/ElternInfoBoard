@@ -210,8 +210,7 @@ class RolesPermissionsDistributionSeeder extends Seeder
         // ─── Eltern ───────────────────────────────────────────────────────────────
         // Können lesen, Krankmeldung einreichen und eigene Schickzeiten sehen
         $assign('Eltern', [
-            // Basisrechte
-            'view all',
+            // Kein „view all“: Team-Recht – zeigt Beiträge (auch unveröffentlichte) und Termine ALLER Gruppen (H-4)
             // Schick-/Abholzeiten (eigene Kinder)
             'view schickzeiten',
             // Krankmeldung einreichen

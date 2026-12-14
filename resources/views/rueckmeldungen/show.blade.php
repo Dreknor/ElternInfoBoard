@@ -17,6 +17,12 @@
                         <h5 class="card-title">
                             Rückmeldungen zu {{$rueckmeldung->post->header}}
                         </h5>
+                        @if($rueckmeldung->isBeendet())
+                            <p class="text-muted small mb-0">
+                                <i class="fas fa-ban mr-1"></i>
+                                Beendet am {{ $rueckmeldung->beendet_am->format('d.m.Y H:i') }}@if($rueckmeldung->beendetVon) von {{ $rueckmeldung->beendetVon->name }}@endif
+                            </p>
+                        @endif
                     </div>
                 </div>
             </div>

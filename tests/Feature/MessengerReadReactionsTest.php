@@ -14,7 +14,7 @@ use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 /**
- * B-109: Lesestatus und Reaktionen im Messenger.
+ * B-110: Lesestatus und Reaktionen im Messenger.
  */
 class MessengerReadReactionsTest extends TestCase
 {
@@ -281,7 +281,12 @@ class MessengerReadReactionsTest extends TestCase
         $m = $this->message($direct, $this->parentB, 'Hi');
         $this->assertFalse($this->getJson("/api/v1/messenger/conversations/{$direct->id}/messages")->json('data.0.sender.can_message'));
 
-        // Abgeschaltete Direktnachrichten
+        // Blockierung (in beide Richtungen) verhindert den Direktchat
+        \App\Model\MessengerBlock::create(['user_id' => $this->parentB->id, 'blocked_user_id' => $this->parentA->id]);
+        $this->assertFalse(collect($this->getJson("/api/v1/messenger/conversations/{$conv->id}/messages")->json('data'))->firstWhere('id', $fromB->id)['sender']['can_message']);
+        \App\Model\MessengerBlock::query()->delete();
+
+                // Abgeschaltete Direktnachrichten
         $settings = app(MessengerSetting::class);
         $settings->allow_direct_messages = false;
         $settings->save();

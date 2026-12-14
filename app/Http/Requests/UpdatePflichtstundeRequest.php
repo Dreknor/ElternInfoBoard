@@ -28,17 +28,24 @@ class UpdatePflichtstundeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'start' => ['required', 'date', 'before:end', 'before:tomorrow'],
+            'start' => ['bail', 'required', 'date', 'after:2000-01-01', 'before:end', 'before:tomorrow'],
             'end' => [
+                'bail',
                 'required',
                 'date',
+                'after:2000-01-01',
                 'after:start',
                 'before:tomorrow',
                 function ($attribute, $value, $fail) {
                     $start = $this->input('start');
                     if ($start) {
-                        $startDate = new \DateTime($start);
-                        $endDate = new \DateTime($value);
+                        try {
+                            $startDate = new \DateTime($start);
+                            $endDate = new \DateTime($value);
+                        } catch (\Exception $e) {
+                            // Ungültige Datumsangaben werden bereits durch die 'date'-Regel gemeldet
+                            return;
+                        }
                         $diff = $startDate->diff($endDate);
                         $hours = ($diff->days * 24) + $diff->h + ($diff->i / 60);
 
@@ -61,7 +68,10 @@ class UpdatePflichtstundeRequest extends FormRequest
         return [
             'description.required' => 'Bitte geben Sie einen Grund für die Pflichtstunden an.',
             'description.max' => 'Der Grund darf maximal 500 Zeichen lang sein.',
+            'start.date' => 'Bitte geben Sie ein gültiges Startdatum an.',
+            'start.after' => 'Bitte geben Sie ein gültiges Startdatum an.',
             'start.before' => 'Das Startdatum muss vor dem Enddatum liegen.',
+            'end.date' => 'Bitte geben Sie ein gültiges Enddatum an.',
             'end.after' => 'Das Enddatum muss nach dem Startdatum liegen.',
         ];
     }

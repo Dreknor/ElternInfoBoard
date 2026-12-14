@@ -187,8 +187,13 @@ class GroupsController extends Controller
      *
      * @return RedirectResponse|void
      */
-    public function delete(Request $request, Group $group)
+    public function delete(Request $request, int $group)
     {
+        // Private Gruppen anderer Nutzer werden durch den GetGroupsScope ausgeblendet.
+        // Nutzer mit 'delete groups' sehen diese in der Übersicht und müssen sie
+        // daher auch löschen können – sonst schlägt das Route-Model-Binding mit 404 fehl.
+        $group = Group::withoutGlobalScope(GetGroupsScope::class)->findOrFail($group);
+
         if (! auth()->user()->can('delete groups') and $group->owner_id !== auth()->id()) {
             return redirect()->back()->with([
                 'type' => 'danger',
@@ -196,23 +201,28 @@ class GroupsController extends Controller
             ]);
         }
 
-        if (Hash::check($request->passwort, auth()->user()->password)) {
-            $request->validate([
-                'passwort' => ['required', 'string'],
-            ]);
+        $request->validate([
+            'passwort' => ['required', 'string'],
+        ]);
 
-            $group->users()->sync([]);
-            $group->posts()->sync([]);
-            $group->termine()->sync([]);
-            $group->listen()->sync([]);
-            $group->media()->delete();
-            $group->delete();
-
+        if (! Hash::check($request->passwort, auth()->user()->password)) {
             return redirect()->back()->with([
-                'type' => 'warning',
-                'Meldung' => 'Gruppe wurde gelöscht.',
+                'type' => 'danger',
+                'Meldung' => 'Das Passwort ist nicht korrekt. Die Gruppe wurde nicht gelöscht.',
             ]);
         }
+
+        $group->users()->sync([]);
+        $group->posts()->sync([]);
+        $group->termine()->sync([]);
+        $group->listen()->sync([]);
+        $group->media()->delete();
+        $group->delete();
+
+        return redirect()->back()->with([
+            'type' => 'warning',
+            'Meldung' => 'Gruppe wurde gelöscht.',
+        ]);
     }
 
     public function deletePrivateGroups()

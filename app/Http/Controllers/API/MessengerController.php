@@ -5,6 +5,7 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Model\Conversation;
 use App\Model\Message;
+use App\Model\MessengerBlock;
 use App\Settings\MessengerSetting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ class MessengerController extends Controller
     public function conversations(Request $request): JsonResponse
     {
         $user = auth()->user();
+        $blocked = MessengerBlock::blockedIds($user->id);
 
         $conversations = Conversation::forUser($user->id)
             ->where('is_active', true)
@@ -30,14 +32,14 @@ class MessengerController extends Controller
             ->get()
             ->sortByDesc(fn ($c) => $c->latestMessage?->created_at)
             ->values()
-            ->map(function (Conversation $conv) use ($user) {
+            ->map(function (Conversation $conv) use ($user, $blocked) {
                 return [
                     'id'            => $conv->id,
                     'type'          => $conv->type,
                     'display_name'  => $conv->displayNameFor($user->id),
                     'unread_count'  => $conv->unreadCountFor($user->id),
                     'latest_message' => $conv->latestMessage ? [
-                        'body'       => $conv->latestMessage->body,
+                        'body'       => in_array($conv->latestMessage->sender_id, $blocked, true) ? null : $conv->latestMessage->body,
                         'sender'     => $conv->latestMessage->sender?->name,
                         'created_at' => $conv->latestMessage->created_at?->toIso8601String(),
                     ] : null,
@@ -170,9 +172,11 @@ class MessengerController extends Controller
 
         $url = route('messenger.show', $conversation);
 
-        // Alle Teilnehmer außer dem Sender und stummgeschalteten Nutzern
+        // Alle Teilnehmer außer dem Sender, stummgeschalteten Nutzern und Personen,
+        // die den Sender blockiert haben (B-2)
         $allRecipients = $conversation->users
             ->where('id', '!=', $sender->id)
+            ->whereNotIn('id', MessengerBlock::blockerIds($sender->id))
             ->filter(function ($user) {
                 $pivot = $user->pivot;
                 if ($pivot->muted_until && now()->lessThan($pivot->muted_until)) {

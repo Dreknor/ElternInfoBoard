@@ -231,6 +231,8 @@ class CareController extends Controller implements HasMiddleware
                         'type' => 'info',
                         'title' => 'Verspätete Abmeldung',
                         'message' => 'Das Kind '.$child->first_name.' '.$child->last_name.' wurde nicht rechtzeitig abgemeldet.',
+                        // Hort-Ziel: Push-Text wird dadurch neutral (ohne Kindernamen), die Glocke behält ihn (M-5)
+                        'url' => route('anwesenheit.index'),
                     ]);
                     $notification->save();
 

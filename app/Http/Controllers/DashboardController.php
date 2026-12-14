@@ -43,6 +43,7 @@ class DashboardController extends Controller implements HasMiddleware
         if (auth()->user()->can('view all')) {
             $nachrichten = Post::query()
                 ->withoutForeignConfidential(auth()->user())
+                ->releasedFor(auth()->user())
                 ->select(['id', 'header', 'news', 'created_at'])
                 ->where(function ($query) {
                     $query->whereNull('archiv_ab')
@@ -255,6 +256,7 @@ class DashboardController extends Controller implements HasMiddleware
 
             // A) Pflicht-Rückmeldungen ohne Antwort (über Gruppen oder direkte Freigabe)
             $pflichtRueckmeldungen = Rueckmeldungen::where('pflicht', true)
+                ->nichtBeendet()
                 ->whereNotNull('ende')
                 ->whereDate('ende', '>=', now()->startOfDay())
                 ->whereHas('post', function ($q) use ($userId) {
@@ -335,7 +337,7 @@ class DashboardController extends Controller implements HasMiddleware
                     $q->whereNull('archiv_ab')
                         ->orWhere('archiv_ab', '>', now()->subDays(7));
                 })
-                ->whereHas('rueckmeldung', fn ($q) => $q->where('pflicht', true))
+                ->whereHas('rueckmeldung', fn ($q) => $q->where('pflicht', true)->nichtBeendet())
                 ->with(['rueckmeldung', 'userRueckmeldung', 'users', 'recipientUsers'])
                 ->take(5)
                 ->orderBy('created_at', 'desc')
@@ -369,6 +371,7 @@ class DashboardController extends Controller implements HasMiddleware
     private function getUnreadConversations(int $userId): \Illuminate\Support\Collection
     {
         return Cache::remember("unread_conversations_{$userId}", 60, function () use ($userId) {
+            $blocked = \App\Model\MessengerBlock::blockedIds($userId);
             $conversations = Conversation::forUser($userId)
                 ->where('is_active', true)
                 ->with([
@@ -384,7 +387,7 @@ class DashboardController extends Controller implements HasMiddleware
                 ->get();
 
             return $conversations
-                ->map(function (Conversation $conv) use ($userId) {
+                ->map(function (Conversation $conv) use ($userId, $blocked) {
                     $unread = $conv->unreadCountFor($userId);
                     if ($unread === 0) {
                         return null;
@@ -393,7 +396,8 @@ class DashboardController extends Controller implements HasMiddleware
                         'id'           => $conv->id,
                         'name'         => $conv->displayNameFor($userId),
                         'unread'       => $unread,
-                        'last_message' => $conv->latestMessage?->body,
+                        // Vorschau ausblenden, wenn die letzte Nachricht von einer blockierten Person stammt (B-2)
+                        'last_message' => in_array((int) $conv->latestMessage?->sender_id, $blocked, true) ? null : $conv->latestMessage?->body,
                         'last_at'      => $conv->latestMessage?->created_at,
                     ];
                 })

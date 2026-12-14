@@ -194,6 +194,21 @@ if (config('updater.enabled')) {
     }
 }
 
+// Demo-Server (H-5): nachts alle Demo-Daten neu anlegen, damit Store-Prüfer funktionierende
+// Demo-Konten vorfinden. Nur mit DEMO_NIGHTLY_RESET=true und gesetzten Admin-Zugangsdaten –
+// auf Schulservern ist das aus (Standard) und es passiert nichts.
+if (config('demo.nightly_reset') && config('demo.admin_email') && config('demo.admin_password')) {
+    Schedule::command('demo:setup', [
+        '--force' => true,
+        '--existing' => 'neu',
+        '--admin-name' => config('demo.admin_name'),
+        '--admin-email' => config('demo.admin_email'),
+        '--admin-password' => config('demo.admin_password'),
+    ])
+        ->dailyAt(config('demo.reset_at'))
+        ->withoutOverlapping(120);
+}
+
 // Wenn die Queue nicht über Supervisor läuft, dann wird sie hier gestartet
 // Default ist die Queue über Supervisor zu starten
 if (config('queue.use_cronjob')) {

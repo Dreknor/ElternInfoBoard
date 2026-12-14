@@ -297,8 +297,8 @@
                                                     @endif
                                                 </span>
                                                 <div x-show="showEdit" x-cloak class="space-y-2">
-                                                    <input type="datetime-local" x-model="editData.start" class="ea-input rounded px-2 py-1 text-xs">
-                                                    <input type="datetime-local" x-model="editData.end" class="ea-input rounded px-2 py-1 text-xs">
+                                                    <input type="datetime-local" min="2000-01-01T00:00" max="{{ now()->endOfDay()->format('Y-m-d\TH:i') }}" x-model="editData.start" class="ea-input rounded px-2 py-1 text-xs">
+                                                    <input type="datetime-local" min="2000-01-01T00:00" max="{{ now()->endOfDay()->format('Y-m-d\TH:i') }}" x-model="editData.end" class="ea-input rounded px-2 py-1 text-xs">
                                                 </div>
                                             </td>
                                             <td class="text-sm">
@@ -444,11 +444,11 @@
                                 <div class="grid grid-cols-1 gap-4">
                                     <div>
                                         <label for="admin_start" class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] ea-muted">Start</label>
-                                        <input type="datetime-local" id="admin_start" name="start" value="{{ old('start') }}" required class="ea-input py-2 @error('start') ea-input-invalid @enderror">
+                                        <input type="datetime-local" min="2000-01-01T00:00" max="{{ now()->endOfDay()->format('Y-m-d\TH:i') }}" id="admin_start" name="start" value="{{ old('start') }}" required class="ea-input py-2 @error('start') ea-input-invalid @enderror">
                                     </div>
                                     <div>
                                         <label for="admin_end" class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] ea-muted">Ende</label>
-                                        <input type="datetime-local" id="admin_end" name="end" value="{{ old('end') }}" required class="ea-input py-2 @error('end') ea-input-invalid @enderror">
+                                        <input type="datetime-local" min="2000-01-01T00:00" max="{{ now()->endOfDay()->format('Y-m-d\TH:i') }}" id="admin_end" name="end" value="{{ old('end') }}" required class="ea-input py-2 @error('end') ea-input-invalid @enderror">
                                     </div>
                                 </div>
                                 <div>
@@ -897,8 +897,8 @@
                                                         @endif
                                                     </span>
                                                     <div x-show="showEdit" x-cloak class="space-y-2">
-                                                        <input type="datetime-local" x-model="editData.start" class="ea-input px-2 py-1 text-xs">
-                                                        <input type="datetime-local" x-model="editData.end" class="ea-input px-2 py-1 text-xs">
+                                                        <input type="datetime-local" min="2000-01-01T00:00" max="{{ now()->endOfDay()->format('Y-m-d\TH:i') }}" x-model="editData.start" class="ea-input px-2 py-1 text-xs">
+                                                        <input type="datetime-local" min="2000-01-01T00:00" max="{{ now()->endOfDay()->format('Y-m-d\TH:i') }}" x-model="editData.end" class="ea-input px-2 py-1 text-xs">
                                                     </div>
                                                 </td>
                                                 <td>

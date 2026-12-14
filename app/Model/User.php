@@ -584,6 +584,29 @@ class User extends Authenticatable implements Auditable
         return $this->hasMany(MessageReport::class, 'reporter_id');
     }
 
+    /** Personen, die dieser Nutzer im Messenger blockiert hat. */
+    public function blockedUsers(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'messenger_blocks', 'user_id', 'blocked_user_id')
+            ->withTimestamps();
+    }
+
+    /**
+     * IDs der Personen, die dieser Nutzer im Messenger blockiert hat.
+     *
+     * @return array<int,int>
+     */
+    public function blockedIds(): array
+    {
+        return MessengerBlock::blockedIds($this->id);
+    }
+
+    /** Besteht zwischen beiden Personen eine Blockierung (in beliebiger Richtung)? */
+    public static function blocksBetween(self|int $a, self|int $b): bool
+    {
+        return MessengerBlock::between($a instanceof self ? $a->id : $a, $b instanceof self ? $b->id : $b);
+    }
+
     public function postReports(): HasMany
     {
         return $this->hasMany(PostReport::class, 'reporter_id');

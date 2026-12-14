@@ -104,6 +104,11 @@ Route::get('app/datenschutz', fn () => view('app.datenschutz', [
     'publisher' => str_replace('\n', "\n", (string) config('services.app.privacy_publisher')),
     'contact' => str_replace('\n', "\n", (string) config('services.app.privacy_contact')),
 ]))->name('app.privacy');
+// Eltern-App: öffentliche Hilfe- und Kontaktseite (Support-URL für Play Store / App Store)
+Route::get('app/support', fn () => view('app.support', [
+    'publisher' => str_replace('\n', "\n", (string) config('services.app.privacy_publisher')),
+    'contact' => str_replace('\n', "\n", (string) config('services.app.privacy_contact')),
+]))->name('app.support');
 // E-Mail-Zusammenfassung abbestellen (Link/List-Unsubscribe in der Mail, ohne Anmeldung, signierte URL).
 // POST ist von der CSRF-Prüfung ausgenommen (bootstrap/app.php), damit One-Click der Mailprogramme funktioniert.
 Route::middleware(['signed', 'throttle:30,1'])->group(function () {
@@ -322,6 +327,8 @@ Route::middleware('auth')->group(function () {
         Route::get('rueckmeldung/create/{post}/{type}', [RueckmeldungenController::class, 'create']);
         Route::put('rueckmeldung/{rueckmeldung}/update/date', [RueckmeldungenController::class, 'updateDate']);
         Route::put('rueckmeldung/{rueckmeldung}/update/settings', [RueckmeldungenController::class, 'updateSettings']);
+        Route::put('rueckmeldung/{rueckmeldung}/beenden', [RueckmeldungenController::class, 'beenden']);
+        Route::put('rueckmeldung/{rueckmeldung}/reaktivieren', [RueckmeldungenController::class, 'reaktivieren']);
 
         Route::get('userrueckmeldung/{rueckmeldung}/edit/{userrueckmeldung}', [RueckmeldungenController::class, 'editUserAbfrage']);
         Route::get('userrueckmeldung/{rueckmeldung}/new', [RueckmeldungenController::class, 'createUserAbfrage']);
@@ -833,6 +840,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/message/{message}/report',            [MessengerController::class, 'reportMessage'])->name('messenger.report');
         Route::post('/message/{message}/reaction',          [MessengerController::class, 'toggleReaction'])->middleware('throttle:60,1')->name('messenger.react');
         Route::post('/conversation/{conversation}/mute',    [MessengerController::class, 'toggleMute'])->name('messenger.mute');
+        Route::post('/user/{blockUser}/block',              [MessengerController::class, 'blockUser'])->name('messenger.block');
+        Route::delete('/user/{blockUser}/block',            [MessengerController::class, 'unblockUser'])->name('messenger.unblock');
         Route::get('/attachment/{message}',                 [MessengerController::class, 'serveAttachment'])->name('messenger.attachment');
     });
     Route::middleware(['password_expired', 'permission:moderate messages'])->prefix('messenger/admin')->group(function () {

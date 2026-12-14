@@ -11,6 +11,7 @@
 use App\Http\Controllers\API\V1\AuthController;
 use App\Http\Controllers\API\V1\CommunityController;
 use App\Http\Controllers\API\V1\DashboardController;
+use App\Http\Controllers\API\V1\ElternratController;
 use App\Http\Controllers\API\V1\FeedbackController;
 use App\Http\Controllers\API\V1\InquiryController;
 use App\Http\Controllers\API\V1\InstanceController;
@@ -129,10 +130,23 @@ Route::middleware(['auth:sanctum', 'api.active', 'api.password', 'idempotency', 
     // Infoseiten & Elternrat
     Route::get('sites', [CommunityController::class, 'sites'])->name('sites');
     Route::get('sites/{site}', [CommunityController::class, 'site'])->whereNumber('site')->name('sites.show');
-    Route::get('elternrat', [CommunityController::class, 'elternrat'])->name('elternrat');
-    Route::get('elternrat/discussions/{discussion}', [CommunityController::class, 'discussion'])->name('elternrat.discussion');
-    Route::post('elternrat/discussions/{discussion}/comments', [CommunityController::class, 'commentDiscussion'])->name('elternrat.comment');
-    Route::post('elternrat/events/{event}/attendance', [CommunityController::class, 'attendance'])->name('elternrat.attendance');
+    // Elternrat (B-73)
+    Route::get('elternrat', [ElternratController::class, 'index'])->name('elternrat');
+    Route::post('elternrat/discussions', [ElternratController::class, 'store'])->name('elternrat.discussion.store');
+    Route::get('elternrat/discussions/{discussion}', [ElternratController::class, 'show'])->name('elternrat.discussion');
+    Route::put('elternrat/discussions/{discussion}', [ElternratController::class, 'update'])->name('elternrat.discussion.update');
+    Route::delete('elternrat/discussions/{discussion}', [ElternratController::class, 'destroy'])->name('elternrat.discussion.destroy');
+    Route::post('elternrat/discussions/{discussion}/comments', [ElternratController::class, 'comment'])->name('elternrat.comment');
+    Route::delete('elternrat/comments/{comment}', [ElternratController::class, 'destroyComment'])->name('elternrat.comment.destroy');
+    Route::post('elternrat/events', [ElternratController::class, 'storeEvent'])->name('elternrat.event.store');
+    Route::put('elternrat/events/{event}', [ElternratController::class, 'updateEvent'])->name('elternrat.event.update');
+    Route::delete('elternrat/events/{event}', [ElternratController::class, 'destroyEvent'])->name('elternrat.event.destroy');
+    Route::post('elternrat/events/{event}/attendance', [ElternratController::class, 'attendance'])->name('elternrat.attendance');
+    Route::post('elternrat/tasks', [ElternratController::class, 'storeTask'])->name('elternrat.task.store');
+    Route::patch('elternrat/tasks/{task}', [ElternratController::class, 'updateTask'])->name('elternrat.task.update');
+    Route::delete('elternrat/tasks/{task}', [ElternratController::class, 'destroyTask'])->name('elternrat.task.destroy');
+    Route::post('elternrat/files', [ElternratController::class, 'storeFile'])->name('elternrat.file.store');
+    Route::delete('elternrat/files/{media}', [ElternratController::class, 'destroyFile'])->whereNumber('media')->name('elternrat.file.destroy');
 
     // Messenger
     Route::middleware('permission:use messenger')->prefix('messenger')->name('messenger.')->group(function () {
@@ -149,6 +163,9 @@ Route::middleware(['auth:sanctum', 'api.active', 'api.password', 'idempotency', 
         Route::post('messages/{message}/reactions', [MessengerController::class, 'react'])->middleware('throttle:60,1')->name('react');
         Route::delete('messages/{message}/reactions', [MessengerController::class, 'unreact'])->middleware('throttle:60,1')->name('unreact');
         Route::get('messages/{message}/details', [MessengerController::class, 'details'])->name('details');
+        Route::get('blocks', [MessengerController::class, 'blocks'])->name('blocks');
+        Route::post('users/{user}/block', [MessengerController::class, 'block'])->name('block');
+        Route::delete('users/{user}/block', [MessengerController::class, 'unblock'])->name('unblock');
         Route::get('messages/{message}/attachment', [MessengerController::class, 'attachment'])->name('attachment');
         Route::post('conversations/{conversation}/close-student-chat', [\App\Http\Controllers\Students\TeacherStudentChatController::class, 'apiClose'])->middleware('student.messenger')->name('close-student-chat');
     });

@@ -157,7 +157,7 @@ class ChildStatusAndBookingTest extends TestCase
         $mia = $this->childFor([$parent], ['class_id' => $klasse->id, 'group_id' => null, 'first_name' => 'Mia-Sophie']);
         $lena = $this->childFor([$parent], ['class_id' => $klasse->id, 'group_id' => null, 'first_name' => 'Lena-Marie']);
 
-        $liste = Liste::factory()->create(['type' => 'termin', 'active' => 1, 'multiple' => 0, 'besitzer' => $this->makeParent()->id, 'ende' => now()->addMonth()]);
+        $liste = Liste::factory()->create(['type' => 'termin', 'active' => 1, 'multiple' => 0, 'booking_scope' => Liste::BOOKING_CHILD, 'besitzer' => $this->makeParent()->id, 'ende' => now()->addMonth()]);
         $this->termin(['listen_id' => $liste->id, 'reserviert_fuer' => $parent->id, 'child_id' => $max->id]);
         $this->termin(['listen_id' => $liste->id]);
 
@@ -177,6 +177,36 @@ class ChildStatusAndBookingTest extends TestCase
         $this->assertStringContainsString('<option value="'.$mia->id.'">Mia-Sophie</option>', $html);
         $this->assertStringContainsString('<option value="'.$lena->id.'">Lena-Marie</option>', $html);
         $this->assertStringNotContainsString('<option value="'.$max->id.'">', $html);
+    }
+
+    #[Test]
+    public function terminliste_with_family_limit_shows_no_children(): void
+    {
+        $klasse = Group::factory()->create(['protected' => false, 'owner_id' => null]);
+        $parent = $this->makeParent();
+        $parent->groups()->attach($klasse);
+        $this->childFor([$parent], ['class_id' => $klasse->id, 'group_id' => null, 'first_name' => 'Maximilian']);
+        $this->childFor([$parent], ['class_id' => $klasse->id, 'group_id' => null, 'first_name' => 'Mia-Sophie']);
+
+        // Begrenzung je Familie, auch wenn die Rückmeldung pro Kind gilt
+        $liste = Liste::factory()->create(['type' => 'termin', 'active' => 1, 'multiple' => 1, 'booking_scope' => Liste::BOOKING_FAMILY, 'besitzer' => $this->makeParent()->id, 'ende' => now()->addMonth()]);
+        $this->termin(['listen_id' => $liste->id]);
+
+        $post = \App\Model\Post::factory()->create(['released' => 1, 'author' => $this->makeParent()->id, 'archiv_ab' => now()->addWeek()]);
+        $post->groups()->attach($klasse);
+        \App\Model\Rueckmeldungen::create([
+            'post_id' => $post->id, 'type' => 'terminliste', 'liste_id' => $liste->id, 'scope' => 'child',
+            'terminliste_start_date' => today(), 'terminliste_end_date' => today()->addMonth(),
+            'ende' => now()->addWeek(), 'text' => 'Sportwege', 'empfaenger' => 'schule@example.com', 'pflicht' => 0,
+        ]);
+
+        $this->actingAs($parent);
+        $html = view('nachrichten.footer.terminliste', ['nachricht' => $post->fresh()])->render();
+
+        $this->assertStringContainsString('Buchen', $html);
+        $this->assertStringNotContainsString('child_id', $html);
+        $this->assertStringNotContainsString('Maximilian', $html);
+        $this->assertStringNotContainsString('Mia-Sophie', $html);
     }
 
     #[Test]

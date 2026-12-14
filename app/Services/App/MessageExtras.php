@@ -4,6 +4,7 @@ namespace App\Services\App;
 
 use App\Model\Conversation;
 use App\Model\Message;
+use App\Model\MessengerBlock;
 use App\Model\Scopes\ExcludeStudentAccounts;
 use App\Model\User;
 use App\Settings\MessengerSetting;
@@ -13,7 +14,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Lesestatus und Reaktionen für Messenger-Nachrichten (B-109).
+ * Lesestatus und Reaktionen für Messenger-Nachrichten (B-110).
  *
  * Gelesen = `conversation_user.last_read_at` des Empfängers liegt nach dem Sendezeitpunkt.
  * Empfänger einer Nachricht sind alle Mitglieder außer dem Absender, die zum Sendezeitpunkt
@@ -203,7 +204,8 @@ class MessageExtras
     /**
      * Wen darf der Betrachter aus diesem Chat heraus direkt anschreiben? Nur aus Gruppenchats
      * (im Direkt-/Schülerchat ist man schon im richtigen Chat), nach denselben Regeln wie
-     * `startDirect`: Direktnachrichten erlaubt, gemeinsame Gruppe, auffindbar, Recht `use messenger`.
+     * `startDirect`: Direktnachrichten erlaubt, gemeinsame Gruppe, auffindbar, Recht `use messenger`,
+     * keine Blockierung.
      *
      * @return list<int>
      */
@@ -212,7 +214,11 @@ class MessageExtras
         if ($this->conversation->type !== 'group' || ! $this->settings->allow_direct_messages) {
             return [];
         }
-        $ids = $userIds->filter()->map(fn ($id) => (int) $id)->reject(fn ($id) => $id === $this->viewer->id)->unique()->values();
+        // Keine Direktchats mit Personen, zu denen eine Blockierung besteht (B-2, beide Richtungen)
+        $blocked = MessengerBlock::relatedIds($this->viewer->id);
+        $ids = $userIds->filter()->map(fn ($id) => (int) $id)
+            ->reject(fn ($id) => $id === $this->viewer->id || in_array($id, $blocked, true))
+            ->unique()->values();
         if ($ids->isEmpty()) {
             return [];
         }
