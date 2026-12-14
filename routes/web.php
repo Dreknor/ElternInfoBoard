@@ -163,6 +163,9 @@ Route::middleware('auth')->group(function () {
         // Kurzlebiges, nur lesendes MCP-Token für den Chatbot des angemeldeten Nutzers (nur mit MCP_ENABLED)
         Route::post('chat/mcp-token', [\App\Http\Controllers\ChatController::class, 'mcpToken'])
             ->middleware('throttle:10,1')->name('chat.mcp-token');
+        // Sprach-Chat (ElevenLabs): signierte URL + MCP-Token (nur mit MCP_ENABLED und ElevenLabs-Konfiguration)
+        Route::post('chat/voice-session', [\App\Http\Controllers\ChatController::class, 'voiceSession'])
+            ->middleware('throttle:10,1')->name('chat.voice-session');
 
         Route::get('settings/scan', [FileController::class, 'showScan'])->middleware('can:scan files');
         Route::delete('settings/removeFiles', [FileController::class, 'removeOldFiles'])->middleware('can:scan files');

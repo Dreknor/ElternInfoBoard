@@ -84,4 +84,16 @@ return [
         'privacy_contact' => env('APP_PRIVACY_CONTACT'),
     ],
 
+    /*
+     | Sprach-Chat (ElevenLabs Conversational AI) auf der Chat-Seite, nur mit MCP_ENABLED.
+     | Der API-Key bleibt auf dem Server: POST /chat/voice-session holt damit eine signierte URL.
+     | Ohne Key oder Agent-ID ist der Sprach-Chat aus. @see docs/mcp-server.md
+     */
+    'elevenlabs' => [
+        'api_key' => env('ELEVENLABS_API_KEY'),
+        'agent_id' => env('ELEVENLABS_AGENT_ID'),
+        // z. B. EU-Residency-Host von ElevenLabs
+        'base_url' => env('ELEVENLABS_API_BASE') ?: 'https://api.elevenlabs.io',
+    ],
+
 ];
