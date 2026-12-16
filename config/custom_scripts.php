@@ -26,7 +26,10 @@ return [
 
     'enabled' => (bool) env('CUSTOM_SCRIPTS_ENABLED', false),
 
-    /** Maximale Länge eines Snippets in Zeichen (je Skript). */
-    'max_length' => 20000,
+    /**
+     * Maximale Länge eines Snippets in Zeichen (je Skript), per CUSTOM_SCRIPTS_MAX_LENGTH anpassbar
+     * (1000–60000). Unabhängig davon höchstens 65535 Bytes (Datenbankspalte TEXT).
+     */
+    'max_length' => max(1000, min(60000, (int) env('CUSTOM_SCRIPTS_MAX_LENGTH', 20000))),
 
 ];

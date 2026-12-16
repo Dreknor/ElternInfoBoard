@@ -23,6 +23,8 @@ use Spatie\Permission\Models\Role;
 class CustomScriptController extends Controller
 {
     /** Tags, die das Seitengerüst zerstören würden. */
+    private const MAX_BYTES = 65535;
+
     private const FORBIDDEN_PATTERN = '~<\s*/?\s*(html|head|body)\b~i';
 
     public function index(CustomScriptSetting $setting): View
@@ -183,6 +185,10 @@ class CustomScriptController extends Controller
                 function (string $attribute, mixed $value, \Closure $fail) {
                     if (is_string($value) && preg_match(self::FORBIDDEN_PATTERN, $value)) {
                         $fail('Das Snippet darf keine <html>-, <head>- oder <body>-Tags enthalten.');
+                    }
+                    // Spalte TEXT fasst 65535 Bytes; Umlaute/Emojis zählen mehrfach
+                    if (is_string($value) && strlen(trim($value)) > self::MAX_BYTES) {
+                        $fail('Das Snippet ist zu groß (höchstens 64 KB).');
                     }
                 },
             ],

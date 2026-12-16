@@ -203,6 +203,18 @@ class CustomScriptsTest extends TestCase
         $this->assertSame(0, CustomScript::count());
     }
 
+    public function test_snippet_must_fit_into_the_database_column(): void
+    {
+        config(['custom_scripts.enabled' => true, 'custom_scripts.max_length' => 60000]);
+        $admin = $this->admin();
+
+        // 40000 Zeichen, aber 80000 Bytes
+        $this->actingAs($admin)->post('/settings/custom-scripts', $this->payload(['snippet' => str_repeat('ä', 40000)]))
+            ->assertSessionHasErrors('snippet');
+        $this->actingAs($admin)->post('/settings/custom-scripts', $this->payload(['snippet' => str_repeat('a', 40000)]))
+            ->assertSessionHasNoErrors();
+    }
+
     public function test_validation_rejects_bad_input(): void
     {
         config(['custom_scripts.enabled' => true, 'custom_scripts.max_length' => 100]);
