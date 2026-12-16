@@ -115,6 +115,11 @@ Snippet unter *Einstellungen → Eigene Skripte* mit „Auf der Chat-Seite verwe
 </script>
 ```
 
+**Textchat:** Mit `textOnly: true` in `startSession` läuft dasselbe Gespräch nur mit Text (kein Mikrofon, keine
+Tonausgabe), Nachrichten über `conversation.sendUserMessage(text)`. Dafür muss im ElevenLabs-Agenten unter
+*Security → Overrides* „Text only“ erlaubt sein. Das vollständige Snippet mit Sprach- und Textchat, Zustimmungshinweis
+und Theme-Farben ist größer als 20000 Zeichen: `CUSTOM_SCRIPTS_MAX_LENGTH=40000` in der `.env` setzen.
+
 In der App öffnet sich `/chat` im In-App-Browser (Safari View Controller / Chrome Custom Tabs); ob das Mikrofon dort
 freigegeben wird, auf echten Geräten prüfen.
 
