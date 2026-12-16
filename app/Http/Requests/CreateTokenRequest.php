@@ -27,7 +27,7 @@ class CreateTokenRequest extends FormRequest
             'name' => ['required', 'string', 'max:191'],
             'lifetime' => ['required', Rule::in(array_keys(IntegrationTokens::LIFETIMES))],
             'scopes' => ['array'],
-            'scopes.*' => [Rule::in(array_keys(IntegrationTokens::SCOPES))],
+            'scopes.*' => [Rule::in(array_keys(IntegrationTokens::availableScopes()))],
         ];
     }
 }

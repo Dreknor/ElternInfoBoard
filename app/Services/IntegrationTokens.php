@@ -20,10 +20,14 @@ class IntegrationTokens
 
     public const READ = 'integration:read';
 
-    /** Optionale Schreibrechte: Schlüssel => Bezeichnung. */
+    /** Optionaler Bereich: Zugriff auf den MCP-Server (nur lesen), nur bei MCP_ENABLED. */
+    public const MCP = 'mcp';
+
+    /** Optionale Rechte: Schlüssel => Bezeichnung. */
     public const SCOPES = [
         'krankmeldung' => 'Krankmeldungen abgeben',
         'notifications' => 'Benachrichtigungen als gelesen markieren',
+        self::MCP => 'MCP-Server (KI-Assistent, nur lesen)',
     ];
 
     /** Laufzeiten in Tagen; null = unbegrenzt. */
@@ -51,7 +55,7 @@ class IntegrationTokens
     public static function create(User $user, string $name, array $scopes, string $lifetime): NewAccessToken
     {
         $abilities = [self::ABILITY, self::READ];
-        foreach (array_intersect(array_keys(self::SCOPES), $scopes) as $scope) {
+        foreach (array_intersect(array_keys(self::availableScopes()), $scopes) as $scope) {
             $abilities[] = self::ABILITY.':'.$scope;
         }
 
@@ -61,6 +65,22 @@ class IntegrationTokens
         \App\Services\Security\AccountSecurity::tokenIssued($token, ['scopes' => array_values(array_slice($abilities, 2))]);
 
         return $token;
+    }
+
+    /**
+     * Auf dieser Instanz wählbare Bereiche: den MCP-Server nur, wenn er freigeschaltet ist.
+     *
+     * @return array<string, string>
+     */
+    public static function availableScopes(): array
+    {
+        return McpTokens::enabled() ? self::SCOPES : array_diff_key(self::SCOPES, [self::MCP => true]);
+    }
+
+    /** Darf dieses Integrations-Token den MCP-Server (nur lesend) nutzen? */
+    public static function allowsMcp(mixed $token): bool
+    {
+        return self::isIntegration($token) && in_array(self::ABILITY.':'.self::MCP, $token->abilities ?? [], true);
     }
 
     public static function isIntegration(mixed $token): bool
@@ -89,7 +109,7 @@ class IntegrationTokens
         }
 
         foreach (self::scopes($token) as $scope) {
-            if ($request->isMethod('POST') && $request->is(...self::WRITE_ROUTES[$scope])) {
+            if (isset(self::WRITE_ROUTES[$scope]) && $request->isMethod('POST') && $request->is(...self::WRITE_ROUTES[$scope])) {
                 return true;
             }
         }

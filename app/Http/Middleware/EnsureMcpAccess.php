@@ -12,7 +12,8 @@ use Symfony\Component\HttpFoundation\Response;
  * Zugang zum MCP-Server:
  * - nur, wenn er für die Instanz freigeschaltet ist (`MCP_ENABLED`), sonst 404 – keine Spur nach außen,
  * - nur mit Bearer-Token (keine Sitzungs-Cookies, damit fremde Seiten nichts im Namen des Nutzers abfragen),
- * - nur mit App- oder MCP-Token; Integrations-Tokens (Home Assistant u. ä.) sind ausgeschlossen.
+ * - nur mit App- oder MCP-Token oder Integrations-Token mit Bereich „MCP-Server“; andere Integrations-Tokens
+ *   (Home Assistant u. ä.) sind ausgeschlossen.
  *
  * Steht vor `auth:sanctum`, damit eine deaktivierte Instanz auch ohne Token mit 404 antwortet.
  */

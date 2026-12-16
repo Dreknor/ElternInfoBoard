@@ -86,6 +86,38 @@ class McpSecurityTest extends AppApiTestCase
     }
 
     /** @test */
+    public function integration_tokens_with_the_mcp_scope_can_read_via_the_server_only(): void
+    {
+        $user = $this->parentIn($this->group());
+        $token = IntegrationTokens::create($user, 'KI-Assistent', [IntegrationTokens::MCP], '90')->plainTextToken;
+
+        $this->bearer($token)->rpc('tools/list')->assertOk();
+        $profile = $this->bearer($token)->rpc('tools/call', ['name' => 'get_profile', 'arguments' => (object) []])->assertOk()->json('result');
+        $this->assertFalse($profile['isError'] ?? false);
+        $this->assertSame($user->id, json_decode($profile['content'][0]['text'], true)['data']['id']);
+
+        // Übrige API: wie jedes Integrations-Token nur lesen, keine Schreibrechte durch den MCP-Bereich
+        $this->bearer($token)->getJson('/api/v1/me')->assertOk();
+        $this->bearer($token)->postJson('/api/v1/parent/krankmeldungen', [])->assertForbidden();
+    }
+
+    /** @test */
+    public function mcp_scope_is_only_offered_when_the_server_is_enabled(): void
+    {
+        $this->assertArrayHasKey(IntegrationTokens::MCP, IntegrationTokens::availableScopes());
+
+        config(['mcp_server.enabled' => false]);
+        $user = $this->parentIn($this->group());
+        $this->assertArrayNotHasKey(IntegrationTokens::MCP, IntegrationTokens::availableScopes());
+
+        $stored = IntegrationTokens::create($user, 'KI-Assistent', [IntegrationTokens::MCP], '90')->accessToken;
+        $this->assertNotContains('integration:mcp', $stored->abilities);
+
+        $this->actingAs($user)->post('/einstellungen/token', ['name' => 'KI', 'lifetime' => '90', 'scopes' => ['mcp']])
+            ->assertSessionHasErrors('scopes.0');
+    }
+
+    /** @test */
     public function deactivated_users_lose_access(): void
     {
         $user = $this->parentIn($this->group());

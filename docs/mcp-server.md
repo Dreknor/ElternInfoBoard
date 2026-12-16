@@ -20,8 +20,14 @@ oder private Nachrichten nicht an einen Chatbot-Anbieter gehen sollen.
 
 - **Nur Bearer-Token.** Sitzungs-Cookies werden abgelehnt (401). Ohne Token → 401, bei erzwungenem Passwortwechsel → 403,
   deaktivierte Konten → 401.
-- **Erlaubte Tokens:** App-Tokens (`*`) und kurzlebige **MCP-Tokens** (`mcp`, `mcp:read`). Integrations-Tokens
-  (Home Assistant u. ä.) sind ausgeschlossen (403).
+- **Erlaubte Tokens:** App-Tokens (`*`), kurzlebige **MCP-Tokens** (`mcp`, `mcp:read`) und Integrations-Tokens mit
+  dem Bereich **„MCP-Server (KI-Assistent, nur lesen)“** (`integration:mcp`). Andere Integrations-Tokens
+  (Home Assistant u. ä.) sind ausgeschlossen (403, `mcp_scope`).
+- **Integrations-Token für den MCP-Server:** Profil → Integrationen → „Neues Integrations-Token“, Bereich
+  „MCP-Server“ anhaken (nur sichtbar bei `MCP_ENABLED`). Für einen festen Zugang, z. B. einen KI-Assistenten ohne
+  Anmeldung im Browser. Laufzeit 90 Tage, 1 Jahr oder unbegrenzt, jederzeit löschbar. Das Token liest über den
+  MCP-Server alles, was der Nutzer sieht, und an der übrigen API wie jedes Integrations-Token nur lesend; der Bereich
+  gibt keine Schreibrechte. Liegt es bei einem Anbieter, ist es dort so lange gültig wie seine Laufzeit.
 - **MCP-Token für einen Chatbot:** `POST /chat/mcp-token` (Web-Route, angemeldete Sitzung + CSRF-Token) liefert
   `{token, token_type: "Bearer", expires_at, mcp_url}`. Das Token
   - gilt nur für `POST /api/v1/mcp` – jede andere API-Route antwortet mit 403 `mcp_token_scope`

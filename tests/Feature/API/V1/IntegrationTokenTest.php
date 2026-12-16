@@ -109,8 +109,14 @@ class IntegrationTokenTest extends AppApiTestCase
         $this->assertSame(['krankmeldung'], IntegrationTokens::scopes($token));
         $this->assertNull($token->expires_at);
 
+        $this->withoutVite();
         $this->actingAs($user)->get('/einstellungen')->assertOk()
-            ->assertSee('Home Assistant')->assertSee('Lesen, Krankmeldungen abgeben')->assertSee('unbegrenzt');
+            ->assertSee('Home Assistant')->assertSee('Lesen, Krankmeldungen abgeben')->assertSee('unbegrenzt')
+            ->assertDontSee('MCP-Server (KI-Assistent, nur lesen)');
+
+        // Bereich „MCP-Server“ nur, wenn der MCP-Server freigeschaltet ist
+        config(['mcp_server.enabled' => true]);
+        $this->actingAs($user)->get('/einstellungen')->assertOk()->assertSee('MCP-Server (KI-Assistent, nur lesen)');
 
         $this->actingAs($user)->post('/einstellungen/token', ['name' => 'x', 'lifetime' => '9999'])
             ->assertSessionHasErrors('lifetime');

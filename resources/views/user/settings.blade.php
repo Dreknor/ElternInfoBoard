@@ -892,13 +892,18 @@
                                     </div>
                                     <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm" style="color: var(--color-text-primary);">
                                         <span style="color: var(--color-text-secondary);">Zusätzlich erlauben:</span>
-                                        @foreach(\App\Services\IntegrationTokens::SCOPES as $value => $label)
+                                        @foreach(\App\Services\IntegrationTokens::availableScopes() as $value => $label)
                                             <label class="inline-flex items-center gap-1.5">
                                                 <input type="checkbox" name="scopes[]" value="{{ $value }}" class="rounded border-gray-300 text-orange-600 focus:ring-orange-500">
                                                 {{ $label }}
                                             </label>
                                         @endforeach
                                     </div>
+                                    @if(array_key_exists(\App\Services\IntegrationTokens::MCP, \App\Services\IntegrationTokens::availableScopes()))
+                                        <p class="text-xs mb-0" style="color: var(--color-text-secondary);">
+                                            „MCP-Server“: Ein KI-Assistent darf mit diesem Token alles lesen, was Sie sehen. Inhalte gehen an dessen Anbieter. Token nur dort hinterlegen, wo Sie dem Anbieter vertrauen, und lieber eine kurze Laufzeit wählen.
+                                        </p>
+                                    @endif
                                     <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-semibold text-sm rounded-lg transition-colors">
                                         <i class="fas fa-plus"></i>Erstellen
                                     </button>

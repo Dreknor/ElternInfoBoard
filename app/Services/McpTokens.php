@@ -53,11 +53,15 @@ class McpTokens
     }
 
     /**
-     * Darf dieses Token den MCP-Server nutzen? App-Tokens (`*`) und MCP-Tokens ja,
-     * Integrations-Tokens und andere eingeschränkte Tokens nicht.
+     * Darf dieses Token den MCP-Server nutzen? App-Tokens (`*`), MCP-Tokens und Integrations-Tokens
+     * mit dem Bereich „MCP-Server“ ja, andere Integrations-Tokens und eingeschränkte Tokens nicht.
      */
     public static function mayUseServer(mixed $token): bool
     {
+        if (IntegrationTokens::allowsMcp($token)) {
+            return true;
+        }
+
         return $token !== null && method_exists($token, 'can') && $token->can(self::READ);
     }
 
