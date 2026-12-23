@@ -29,6 +29,7 @@ return [
     /**
      * Maximale Länge eines Snippets in Zeichen (je Skript), per CUSTOM_SCRIPTS_MAX_LENGTH anpassbar
      * (1000–60000). Unabhängig davon höchstens 65535 Bytes (Datenbankspalte TEXT).
+     * Aufgabe B-114 (Commit c475682f nennt versehentlich B-113, das ist „Kommentare melden“).
      */
     'max_length' => max(1000, min(60000, (int) env('CUSTOM_SCRIPTS_MAX_LENGTH', 20000))),
 
