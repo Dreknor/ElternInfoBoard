@@ -10,7 +10,7 @@
                 <i class="fas fa-shield-alt text-red-600"></i>
                 Moderation
             </h1>
-            <p class="text-sm text-gray-600 mt-1">Gemeldete Beiträge und Nachrichten prüfen und bearbeiten</p>
+            <p class="text-sm text-gray-600 mt-1">Gemeldete Beiträge, Kommentare und Nachrichten prüfen und bearbeiten</p>
         </div>
         <div class="text-sm text-gray-500">
             <span class="font-semibold text-gray-700">{{ $resolvedCount }}</span> bereits gelöst
@@ -49,6 +49,8 @@
 
     @if($active === \App\Http\Controllers\ModerationController::TAB_POSTS)
         @include('moderation._posts')
+    @elseif($active === \App\Http\Controllers\ModerationController::TAB_COMMENTS)
+        @include('moderation._comments')
     @else
         @include('moderation._messages')
     @endif

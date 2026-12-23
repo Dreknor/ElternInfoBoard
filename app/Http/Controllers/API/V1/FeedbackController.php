@@ -5,8 +5,11 @@ namespace App\Http\Controllers\API\V1;
 use App\Services\PollService;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
+use App\Http\Controllers\CommentReportController;
 use App\Mail\newFilesAddToPost;
 use App\Model\Comment;
+use App\Model\CommentReport;
+use App\Model\Discussion;
 use App\Model\Poll;
 use App\Model\Post;
 use App\Model\UserRueckmeldungen;
@@ -228,6 +231,40 @@ class FeedbackController extends ApiController
         $comment->delete();
 
         return response()->json(['message' => 'Kommentar gelöscht.']);
+    }
+
+    /**
+     * Kommentar melden (B-113) – zu Beiträgen und Elternrat-Themen. Die Schule prüft die Meldung
+     * in der Moderation (Reiter „Kommentare“).
+     *
+     * @subgroup Kommentare
+     *
+     * @bodyParam reason string required Grund der Meldung (max. 500 Zeichen).
+     */
+    public function reportComment(Request $request, Comment $comment): JsonResponse
+    {
+        $user = $request->user();
+        $target = $comment->commentable;
+        if ($target instanceof Post) {
+            $this->authorize('view', $target);
+        } elseif ($target instanceof Discussion) {
+            abort_unless($user->can('view elternrat'), 403);
+        } else {
+            abort(404);
+        }
+        $request->validate(['reason' => 'required|string|max:500']);
+
+        if ((int) $comment->creator_id === $user->id) {
+            return response()->json(['message' => 'Eigene Kommentare können nicht gemeldet werden.'], 422);
+        }
+        if (CommentReport::where('comment_id', $comment->id)->where('reporter_id', $user->id)->whereNull('resolved_at')->exists()) {
+            return response()->json(['message' => 'Sie haben diesen Kommentar bereits gemeldet.'], 409);
+        }
+
+        $report = CommentReport::create(['comment_id' => $comment->id, 'reporter_id' => $user->id, 'reason' => $request->reason]);
+        app(CommentReportController::class)->notifyAdmins($report, $comment, $user);
+
+        return response()->json(['message' => 'Kommentar wurde gemeldet.'], 201);
     }
 
     private function presentPoll(Poll $poll, int $userId): array
