@@ -83,6 +83,7 @@ Route::middleware(['auth:sanctum', 'api.active', 'api.password', 'idempotency', 
     Route::get('posts/{post}/comments', [FeedbackController::class, 'comments'])->name('comments');
     Route::post('posts/{post}/comments', [FeedbackController::class, 'storeComment'])->name('comments.store');
     Route::delete('comments/{comment}', [FeedbackController::class, 'destroyComment'])->name('comments.destroy');
+    Route::post('comments/{comment}/report', [FeedbackController::class, 'reportComment'])->name('comments.report');
 
     // Termine & Listen
     Route::get('termine', [TerminController::class, 'index'])->name('termine');

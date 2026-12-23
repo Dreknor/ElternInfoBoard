@@ -395,6 +395,12 @@ Route::middleware('auth')->group(function () {
             Route::delete('/{report}/destroy-post', [PostReportController::class, 'destroyPost'])->name('post-reports.destroy-post');
         });
 
+        // Admin: Gemeldete Kommentare verwalten (gemeldet wird über die App-API)
+        Route::middleware('permission:edit settings')->prefix('verwaltung/kommentarmeldungen')->group(function () {
+            Route::post('/{report}/resolve', [\App\Http\Controllers\CommentReportController::class, 'resolve'])->name('comment-reports.resolve');
+            Route::delete('/{report}/destroy-comment', [\App\Http\Controllers\CommentReportController::class, 'destroyComment'])->name('comment-reports.destroy-comment');
+        });
+
         // Umfragen
         Route::middleware('permission:create polls')->group(function () {
             Route::post('poll/{post}/create', [PollController::class, 'store']);
