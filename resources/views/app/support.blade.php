@@ -50,8 +50,9 @@
         angezeigt und Sie können sich gegenseitig keine Direktnachrichten mehr schreiben. Die Blockierung können Sie jederzeit aufheben.</p>
 
     <h2>Beiträge und Kommentare melden</h2>
-    <p>Ist ein Beitrag oder ein Kommentar anstößig oder falsch, tippen Sie in der App auf die Fahne daneben. Die Meldung geht an
-        die Verantwortlichen Ihrer Schule; sie prüfen den Inhalt und löschen ihn bei Bedarf.</p>
+    <p>Ist ein Beitrag anstößig oder falsch, öffnen Sie ihn in der App und wählen oben rechts im Menü „Beitrag melden“.
+        Bei einem Kommentar tippen Sie auf die Fahne daneben. Die Meldung geht an die Verantwortlichen Ihrer Schule;
+        sie prüfen den Inhalt und löschen ihn bei Bedarf.</p>
 
     <h2>Datenschutz</h2>
     <p>Wie die App mit Ihren Daten umgeht, lesen Sie in der <a href="{{ route('app.privacy') }}">Datenschutzerklärung der ElternInfo-App</a>.</p>
