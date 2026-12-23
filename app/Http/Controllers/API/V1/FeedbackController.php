@@ -234,7 +234,7 @@ class FeedbackController extends ApiController
     }
 
     /**
-     * Kommentar melden (B-110) – zu Beiträgen und Elternrat-Themen. Die Schule prüft die Meldung
+     * Kommentar melden (B-113) – zu Beiträgen und Elternrat-Themen. Die Schule prüft die Meldung
      * in der Moderation (Reiter „Kommentare“).
      *
      * @subgroup Kommentare

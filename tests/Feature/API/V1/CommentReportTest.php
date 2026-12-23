@@ -12,7 +12,7 @@ use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
 
 /**
- * Kommentare melden (B-110): App-API und Moderation im Web.
+ * Kommentare melden (B-113): App-API und Moderation im Web.
  */
 class CommentReportTest extends AppApiTestCase
 {
